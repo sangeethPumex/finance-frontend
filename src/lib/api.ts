@@ -137,6 +137,10 @@ export const useBasket = () => useQuery({ queryKey: ["grocery", "basket"], query
 export type BasketResult = { added: number; in_cart: number; cart_total: string; warnings?: string[] };
 export const useAddBasket = () => useWrite((tipper: boolean) => api<BasketResult>("/grocery/basket", { method: "POST", body: { tipper } }), ["grocery"]);
 
+/** Swiggy Food menu items for a dish or cuisine, rated for healthiness by the model (score 1 to 10, healthiest first). Price is rupees. */
+export type HealthyItem = { name: string; restaurant: string; price: number; score: number; verdict: "healthy" | "okay" | "indulgent"; why: string };
+export const useHealthyScan = () => useWrite((query: string) => api<HealthyItem[]>("/grocery/healthy", { method: "POST", body: { query } }), ["grocery-healthy"]);
+
 export type SavedView = { id: string; name: string; filter: Record<string, string> };
 export const useViews = list<SavedView>("views");
 

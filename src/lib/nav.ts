@@ -1,4 +1,4 @@
-import { ArrowsLeftRight, Basket, Receipt, ListChecks, Bank, Car,ChartLineUp, ChartPie, ChartDonut, Calendar, CalendarDots, Compass, CreditCard, House, HandCoins, Lightbulb, SquaresFour, Target, UserCircle, Sparkle, Storefront, Tag, type Icon } from "@phosphor-icons/react";
+import { ArrowsLeftRight, Basket, Receipt, ListChecks, Bank, Car,ChartLineUp, ChartPie, ChartDonut, Calendar, CalendarDots, Compass, CreditCard, House, HandCoins, Leaf, Lightbulb, SquaresFour, Target, UserCircle, Sparkle, Storefront, Tag, type Icon } from "@phosphor-icons/react";
 
 export type NavLink = { href: string; label: string; icon: Icon; ai?: boolean };
 export type NavGroup = { title: string; links: NavLink[] };
@@ -53,7 +53,7 @@ const HOUSEHOLD_GROUPS: NavGroup[] = [
 
 const PANTRY_GROUPS: NavGroup[] = [
   { title: "Overview", links: [{ href: "/grocery", label: "Dashboard", icon: SquaresFour }] },
-  { title: "Swiggy", links: [{ href: "/grocery/orders", label: "Orders", icon: Receipt }] },
+  { title: "Swiggy", links: [{ href: "/grocery/orders", label: "Orders", icon: Receipt }, { href: "/grocery/healthy", label: "Healthy Menu", icon: Leaf }] },
 ];
 
 /** A product space: its menu, its root page (active only on an exact match) and the four tabs shown on a phone. */
