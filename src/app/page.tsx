@@ -1,11 +1,10 @@
 import Link from "next/link";
-import { ArrowRight, Basket, House, UserCircle } from "@phosphor-icons/react/dist/ssr";
+import { ArrowRight, House, UserCircle } from "@phosphor-icons/react/dist/ssr";
 import type { Icon } from "@phosphor-icons/react";
 
 const SPACES: { href?: string; title: string; text: string; icon: Icon }[] = [
   { href: "/personal-finance", title: "Personal Finance", text: "Accounts, cards, investments and everyday spending.", icon: UserCircle },
   { href: "/household", title: "Household Finance", text: "Shared expenses, budgets, EMIs and household assets.", icon: House },
-  { href: "/grocery", title: "Grocery & Pantry Tracker", text: "Grocery orders, pantry activity and monthly spending.", icon: Basket },
 ];
 
 export default function SelectSpace() {

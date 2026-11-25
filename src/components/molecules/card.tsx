@@ -1,7 +1,6 @@
 import type { Icon } from "@phosphor-icons/react";
 import { cn } from "@/lib/cn";
 
-/** glass and night are the pantry look (Themes/pint-theme*.jpg): frosted panel over a backdrop, and a charcoal block. */
 export type CardVariant = "outline" | "flat" | "glass" | "night";
 export type CardPadding = "none" | "sm" | "md";
 

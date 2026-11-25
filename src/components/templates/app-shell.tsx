@@ -5,7 +5,7 @@ import { SPACES, type SpaceKey } from "@/lib/nav";
 import { AppHeader, MobileNav, Sidebar } from "../organisms";
 
 const STORAGE_KEY = "catalyst.nav";
-const ROOT_LABEL: Record<SpaceKey, string> = { personal: "Catalyst", household: "Household", pantry: "Pantry" };
+const ROOT_LABEL: Record<SpaceKey, string> = { personal: "Catalyst", household: "Household" };
 
 /** Sidebar and header around the scrolling content area. */
 export function AppShell({ children, space = "personal" }: { children: React.ReactNode; space?: SpaceKey }) {
