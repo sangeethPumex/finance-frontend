@@ -349,7 +349,8 @@ export type StockPosition = {
 };
 export type StockSummary = { invested: number; value: number; pnl: number; pnlPct: number; dayChange: number; dayPct: number; asOf?: string; stale: boolean; unpriced: number };
 export type StockInput = { symbol: string; quantity: number; buyPrice: number; buyDate: string; platform?: string };
-export const useStocks = () => useQuery({ queryKey: ["stocks"], queryFn: () => api<{ summary: StockSummary; positions: StockPosition[] }>("/stocks") });
+// Old prices come back at once while the backend fetches new ones, so ask again shortly.
+export const useStocks = () => useQuery({ queryKey: ["stocks"], queryFn: () => api<{ summary: StockSummary; positions: StockPosition[] }>("/stocks"), refetchInterval: (q) => (q.state.data?.summary.stale ? 10_000 : false) });
 
 /** Runs any backend write, then refetches what keys name (everything when left out). Success and failure both show a toast. */
 export function useAct(keys?: string[]) {

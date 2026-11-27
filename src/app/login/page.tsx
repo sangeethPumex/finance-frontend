@@ -1,15 +1,17 @@
 "use client";
 
-import { useState } from "react";
-import { useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Button, Eyebrow, Input } from "@/components/atoms";
 import { InlineError } from "@/components/molecules";
+import { forgetSaved } from "@/lib/query-cache";
 
 export default function LoginPage() {
-  const router = useRouter(), qc = useQueryClient();
+  const qc = useQueryClient();
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  // Sign-out and an expired session both end here: whoever was signed in leaves nothing behind.
+  useEffect(() => { qc.clear(); forgetSaved(); }, [qc]);
 
   async function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -19,8 +21,8 @@ export default function LoginPage() {
     const res = await fetch("/api/login", { method: "POST", body: JSON.stringify({ username: f.get("username"), pin: f.get("pin") }) });
     if (res.ok) {
       qc.clear(); // signing in as someone else in the same tab must not show the last person's cached data
-      router.replace("/");
-      router.refresh();
+      forgetSaved();
+      window.location.replace("/"); // a full load, so saving starts under the new session
     } else {
       setError("Wrong username or PIN");
       setBusy(false);

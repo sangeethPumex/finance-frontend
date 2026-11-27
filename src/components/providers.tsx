@@ -1,10 +1,11 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { IconContext } from "@phosphor-icons/react";
 import { QueryClient, QueryClientProvider, useIsFetching, useIsMutating } from "@tanstack/react-query";
 import { Toaster } from "sonner";
 import { DialogProvider } from "./organisms/dialogs";
+import { MAX_AGE, persistQueries } from "@/lib/query-cache";
 
 /** Thin indeterminate bar at the top while any request is in flight;. */
 function TopLoader() {
@@ -18,7 +19,9 @@ function TopLoader() {
 }
 
 export function Providers({ children }: { children: React.ReactNode }) {
-  const [client] = useState(() => new QueryClient({ defaultOptions: { queries: { staleTime: 15_000, retry: 1, refetchOnWindowFocus: false } } }));
+  const [client] = useState(() => new QueryClient({ defaultOptions: { queries: { staleTime: 15_000, gcTime: MAX_AGE, retry: 1, refetchOnWindowFocus: false } } }));
+  // After mount, so server and client render the same first frame.
+  useEffect(() => persistQueries(client), [client]);
   return (
     <IconContext.Provider value={{ weight: "light" }}>
       <QueryClientProvider client={client}><TopLoader /><DialogProvider>{children}</DialogProvider></QueryClientProvider>

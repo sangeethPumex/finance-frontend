@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { SPACES, type SpaceKey } from "@/lib/nav";
 import { AppHeader, MobileNav, Sidebar } from "../organisms";
+import { forgetSaved } from "@/lib/query-cache";
 
 const STORAGE_KEY = "catalyst.nav";
 const ROOT_LABEL: Record<SpaceKey, string> = { personal: "Catalyst", household: "Household" };
@@ -21,6 +22,7 @@ export function AppShell({ children, space = "personal" }: { children: React.Rea
   };
 
   async function signOut() {
+    forgetSaved(); // first, so it happens even if the request fails
     await fetch("/api/logout", { method: "POST" });
     window.location.href = "/login";
   }
