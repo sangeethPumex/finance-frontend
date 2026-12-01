@@ -6,7 +6,7 @@ import { useParams } from "next/navigation";
 import { ArrowDownLeft, ArrowLeft, ArrowUpRight, Bank, ChartLineUp, Info, ListMagnifyingGlass, Repeat, Storefront, Tag, Warning } from "@phosphor-icons/react";
 import { BankLogo, CategoryLabel } from "@/components/atoms";
 import { BarRow, Card, EmptyState, RowSkeleton, StatCard, StatSkeleton, Tabs } from "@/components/molecules";
-import { EditAccount, TransactionsTable } from "@/components/organisms";
+import { EditAccount, ImportStatement, TransactionsTable, canImportStatement } from "@/components/organisms";
 import { PageLayout } from "@/components/templates";
 import { useAccount, useAccountTxns, useAccounts, useCards, useCategories } from "@/lib/api";
 import { bankName } from "@/lib/banks";
@@ -46,7 +46,7 @@ export default function AccountPage() {
   const topPayee = Math.max(...(a?.top_payees ?? []).map((p) => p.paise), 1);
 
   return (
-    <PageLayout title={a?.name ?? "Account"} icon={Bank} description={a ? bankName(a.bank) : undefined} error={q.error} action={a && <EditAccount a={a} />}>
+    <PageLayout title={a?.name ?? "Account"} icon={Bank} description={a ? bankName(a.bank) : undefined} error={q.error} action={a && <div className="flex flex-wrap gap-2">{canImportStatement(a.bank) && <ImportStatement a={a} />}<EditAccount a={a} /></div>}>
       <Link href="/accounts" className="-mt-4 mb-5 inline-flex items-center gap-1.5 text-[12px] font-medium text-muted hover:text-ink"><ArrowLeft size={13} weight="bold" />All accounts</Link>
 
       <div className="grid grid-cols-2 gap-4 xl:grid-cols-4">

@@ -436,6 +436,25 @@ export async function uploadVehicleFile(id: string, kind: DocKind | "photo", fil
   if (!res.ok) throw new Error(((await res.json().catch(() => null)) as { error?: string } | null)?.error ?? `Upload failed (${res.status})`);
 }
 
+// ---- Statement import: money here is paise ----
+export type StatementReport = {
+  applied: boolean; already_there: number; before_opening: number;
+  files: { name: string; format?: string; rows: number; debit_paise: number; credit_paise: number; error?: string; warning?: string }[];
+  add: { date: string; name: string; narration: string; type: string; direction: "debit" | "credit"; paise: number; known_vendor: boolean }[];
+};
+/** Without apply the backend only reports what it would add. */
+export async function importStatements(accountId: string, files: File[], password: string, apply: boolean) {
+  const body = new FormData();
+  body.set("account_id", accountId);
+  body.set("password", password);
+  body.set("apply", String(apply));
+  for (const f of files) body.append("files", f);
+  const res = await fetch("/api/statements/import", { method: "POST", body });
+  const json = (await res.json().catch(() => null)) as (StatementReport & { error?: string }) | null;
+  if (!res.ok || !json) throw new Error(json?.error ?? `Upload failed (${res.status})`);
+  return json as StatementReport;
+}
+
 // ---- Copilot: what to do now. Computed by the backend; money here is paise, runway is days ----
 export type CopilotEvent = { offset: number; date: string; name: string; paise: number; kind: "salary" | "mandate" | "emi" | "sip" | "card" | "renewal"; count?: number };
 export type CopilotMode = { key: string; label: string; months: number; floorPct: number };
