@@ -4,14 +4,13 @@ import { useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { UploadSimple, Warning } from "@phosphor-icons/react";
 import { toast } from "sonner";
-import { Button, Input } from "../atoms";
+import { Button, Input, Select } from "../atoms";
 import { FormField, InlineError, Modal } from "../molecules";
-import { importStatements, useWrite, type Account } from "@/lib/api";
-import { shortDate } from "@/lib/dates";
+import { importStatements, useWrite, type Account, type StatementEdit } from "@/lib/api";
 import { inr } from "@/lib/money";
 
 /** The banks whose statement layouts the backend reads. */
-export const canImportStatement = (bank: string) => /hdfc|kotak|union/i.test(bank);
+export const canImportStatement = (bank: string) => /hdfc|kotak|union|federal/i.test(bank);
 
 /** Upload statements for one account: check them first, then add what is missing. */
 export function ImportStatement({ a }: { a: Account }) {
@@ -27,9 +26,12 @@ export function ImportStatement({ a }: { a: Account }) {
 function ImportDialog({ a, onClose }: { a: Account; onClose: () => void }) {
   const [files, setFiles] = useState<File[]>([]);
   const [password, setPassword] = useState("");
+  // Corrections to the previewed rows, by row id. They are sent only when saving.
+  const [edits, setEdits] = useState<Record<string, StatementEdit>>({});
+  const change = (id: string, e: StatementEdit) => setEdits((all) => ({ ...all, [id]: { ...all[id], ...e } }));
   const preview = useMutation({ mutationFn: () => importStatements(a.id, files, password, false) });
   const save = useWrite(async () => {
-    const r = await importStatements(a.id, files, password, true);
+    const r = await importStatements(a.id, files, password, true, edits);
     toast.success(`${r.add.length} transaction${r.add.length === 1 ? "" : "s"} added`);
     onClose();
   });
@@ -37,7 +39,8 @@ function ImportDialog({ a, onClose }: { a: Account; onClose: () => void }) {
   const failed = report?.files.some((f) => f.error);
   const busy = preview.isPending || save.isPending;
   // A change of input makes the shown check stale.
-  const reset = () => { preview.reset(); save.reset(); };
+  const reset = () => { preview.reset(); save.reset(); setEdits({}); };
+  const kept = report ? report.add.filter((r) => !edits[r.id]?.skip).length : 0;
 
   return (
     <Modal title="Import statement" subtitle={a.name} icon={UploadSimple} onClose={onClose} wide>
@@ -65,16 +68,37 @@ function ImportDialog({ a, onClose }: { a: Account; onClose: () => void }) {
           </ul>
           <p><span className="font-semibold">{report.add.length} to add</span>, {report.already_there} already recorded.{report.before_opening > 0 && ` ${report.before_opening} dated before the opening balance will not change the balance.`}</p>
           {report.add.length > 0 && (
-            <ul className="max-h-64 divide-y divide-line-soft overflow-y-auto border border-line">
-              {report.add.map((r, i) => (
-                <li key={i} className="flex items-center justify-between gap-3 px-3 py-2" title={r.narration}>
-                  <span className="min-w-0"><span className="block truncate font-medium">{r.name || r.narration}</span><span className="text-[12px] text-muted">{shortDate(r.date)} · {r.type.replaceAll("_", " ")}{!r.known_vendor && r.type !== "transfer" && " · needs review"}</span></span>
-                  <span className="num shrink-0 font-semibold">{r.direction === "credit" ? "+" : "−"}{inr(r.paise)}</span>
-                </li>
-              ))}
-            </ul>
+            <>
+              <p className="text-muted">Check each row against your statement. Change anything that was read wrong, or untick a row to leave it out.</p>
+              <ul className="max-h-[50dvh] divide-y divide-line-soft overflow-y-auto border border-line">
+                {report.add.map((r) => {
+                  const e = edits[r.id] ?? {};
+                  const skipped = !!e.skip;
+                  return (
+                    <li key={r.id} className={`space-y-2 px-3 py-2.5 ${skipped ? "opacity-50" : ""}`} title={r.narration}>
+                      <div className="flex items-center gap-2">
+                        <input type="checkbox" aria-label="Include this row" className="size-4 shrink-0 accent-current" checked={!skipped} onChange={(ev) => change(r.id, { skip: !ev.target.checked })} />
+                        <Input size="sm" aria-label="Name" defaultValue={r.name || r.narration} disabled={skipped} onChange={(ev) => change(r.id, { name: ev.target.value })} />
+                        <Input size="sm" aria-label="Amount in rupees" inputMode="decimal" className="num w-28 shrink-0 text-right" defaultValue={(r.paise / 100).toFixed(2)} disabled={skipped}
+                          onChange={(ev) => { const v = Math.round(parseFloat(ev.target.value.replaceAll(",", "")) * 100); if (v > 0) change(r.id, { paise: v }); }} />
+                      </div>
+                      <div className="flex flex-wrap items-center gap-2 pl-6">
+                        <Input size="sm" type="date" aria-label="Date" className="w-40" defaultValue={r.date} disabled={skipped} onChange={(ev) => ev.target.value && change(r.id, { date: ev.target.value })} />
+                        <Select size="sm" aria-label="Type" defaultValue={r.type} disabled={skipped} onChange={(ev) => change(r.id, { type: ev.target.value })}>
+                          {["expense", "income", "transfer", "refund", "atm", "emi", "card_bill_payment"].map((t) => <option key={t} value={t}>{t.replaceAll("_", " ")}</option>)}
+                        </Select>
+                        <Select size="sm" aria-label="Direction" defaultValue={r.direction} disabled={skipped} onChange={(ev) => change(r.id, { direction: ev.target.value as "debit" | "credit" })}>
+                          <option value="debit">Money out</option><option value="credit">Money in</option>
+                        </Select>
+                        {!r.known_vendor && r.type !== "transfer" && <span className="text-[12px] text-muted">needs review</span>}
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            </>
           )}
-          <Button loading={save.isPending} disabled={failed || !report.add.length || preview.isPending} onClick={() => save.mutate(undefined)}>Add {report.add.length} transaction{report.add.length === 1 ? "" : "s"}</Button>
+          <Button loading={save.isPending} disabled={failed || !kept || preview.isPending} onClick={() => save.mutate(undefined)}>Add {kept} transaction{kept === 1 ? "" : "s"}</Button>
           {failed && <p className="text-muted">Remove the file that could not be read to continue.</p>}
         </div>
       )}

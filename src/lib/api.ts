@@ -440,14 +440,17 @@ export async function uploadVehicleFile(id: string, kind: DocKind | "photo", fil
 export type StatementReport = {
   applied: boolean; already_there: number; before_opening: number;
   files: { name: string; format?: string; rows: number; debit_paise: number; credit_paise: number; error?: string; warning?: string }[];
-  add: { date: string; name: string; narration: string; type: string; direction: "debit" | "credit"; paise: number; known_vendor: boolean }[];
+  add: { id: string; date: string; name: string; narration: string; type: string; direction: "debit" | "credit"; paise: number; known_vendor: boolean }[];
 };
-/** Without apply the backend only reports what it would add. */
-export async function importStatements(accountId: string, files: File[], password: string, apply: boolean) {
+/** A correction to one previewed row, by row id. Empty fields keep what was read. */
+export type StatementEdit = { skip?: boolean; date?: string; name?: string; type?: string; direction?: "debit" | "credit"; paise?: number };
+/** Without apply the backend only reports what it would add; edits are applied only when saving. */
+export async function importStatements(accountId: string, files: File[], password: string, apply: boolean, edits: Record<string, StatementEdit> = {}) {
   const body = new FormData();
   body.set("account_id", accountId);
   body.set("password", password);
   body.set("apply", String(apply));
+  if (apply) body.set("edits", JSON.stringify(edits));
   for (const f of files) body.append("files", f);
   const res = await fetch("/api/statements/import", { method: "POST", body });
   const json = (await res.json().catch(() => null)) as (StatementReport & { error?: string }) | null;
