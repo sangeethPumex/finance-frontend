@@ -6,7 +6,7 @@ import { UploadSimple, Warning } from "@phosphor-icons/react";
 import { toast } from "sonner";
 import { Button, Input, Select } from "../atoms";
 import { FormField, InlineError, Modal } from "../molecules";
-import { importStatements, useWrite, type Account, type StatementEdit } from "@/lib/api";
+import { importStatements, useVendors, useWrite, type Account, type StatementEdit } from "@/lib/api";
 import { inr } from "@/lib/money";
 
 /** The banks whose statement layouts the backend reads. */
@@ -27,6 +27,7 @@ function ImportDialog({ a, onClose }: { a: Account; onClose: () => void }) {
   const [files, setFiles] = useState<File[]>([]);
   const [password, setPassword] = useState("");
   // Corrections to the previewed rows, by row id. They are sent only when saving.
+  const vendors = useVendors().data ?? [];
   const [edits, setEdits] = useState<Record<string, StatementEdit>>({});
   const change = (id: string, e: StatementEdit) => setEdits((all) => ({ ...all, [id]: { ...all[id], ...e } }));
   const preview = useMutation({ mutationFn: () => importStatements(a.id, files, password, false) });
@@ -67,13 +68,25 @@ function ImportDialog({ a, onClose }: { a: Account; onClose: () => void }) {
             ))}
           </ul>
           <p><span className="font-semibold">{report.add.length} to add</span>, {report.already_there} already recorded.{report.before_opening > 0 && ` ${report.before_opening} dated before the opening balance will not change the balance.`}</p>
-          {report.add.length > 0 && (
+          {report.all.length > 0 && (
             <>
-              <p className="text-muted">Check each row against your statement. Change anything that was read wrong, or untick a row to leave it out.</p>
+              <p className="text-muted">
+                Every row of the statement. <span className="rounded-sm bg-gain-bg px-1.5 py-0.5 text-gain">Green</span> rows are already in your ledger. For the others, fix anything read wrong, pick the vendor where it says <span className="text-warn">pick vendor</span>, or untick a row to leave it out.
+              </p>
               <ul className="max-h-[50dvh] divide-y divide-line-soft overflow-y-auto border border-line">
-                {report.add.map((r) => {
+                {report.all.map((r) => {
+                  if (r.exists) {
+                    return (
+                      <li key={r.id} className="flex items-center justify-between gap-3 bg-gain-bg px-3 py-2" title={r.narration}>
+                        <span className="min-w-0"><span className="block truncate font-medium">{r.name || r.narration}</span><span className="text-[12px] text-gain">{r.date} · {r.type.replaceAll("_", " ")} · already recorded</span></span>
+                        <span className="num shrink-0 font-semibold">{r.direction === "credit" ? "+" : "−"}{inr(r.paise)}</span>
+                      </li>
+                    );
+                  }
                   const e = edits[r.id] ?? {};
                   const skipped = !!e.skip;
+                  const vendor = e.vendor_id ?? r.vendor_id ?? "";
+                  const doubt = !vendor && (e.type ?? r.type) !== "transfer";
                   return (
                     <li key={r.id} className={`space-y-2 px-3 py-2.5 ${skipped ? "opacity-50" : ""}`} title={r.narration}>
                       <div className="flex items-center gap-2">
@@ -90,7 +103,10 @@ function ImportDialog({ a, onClose }: { a: Account; onClose: () => void }) {
                         <Select size="sm" aria-label="Direction" defaultValue={r.direction} disabled={skipped} onChange={(ev) => change(r.id, { direction: ev.target.value as "debit" | "credit" })}>
                           <option value="debit">Money out</option><option value="credit">Money in</option>
                         </Select>
-                        {!r.known_vendor && r.type !== "transfer" && <span className="text-[12px] text-muted">needs review</span>}
+                        <Select size="sm" searchable aria-label="Vendor" value={vendor} disabled={skipped} invalid={doubt && !skipped} onChange={(ev) => change(r.id, { vendor_id: ev.target.value })}>
+                          <option value="">{doubt ? "Pick vendor…" : "No vendor"}</option>
+                          {vendors.map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}
+                        </Select>
                       </div>
                     </li>
                   );

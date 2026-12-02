@@ -437,13 +437,16 @@ export async function uploadVehicleFile(id: string, kind: DocKind | "photo", fil
 }
 
 // ---- Statement import: money here is paise ----
+export type StatementRow = { id: string; date: string; name: string; narration: string; type: string; direction: "debit" | "credit"; paise: number; known_vendor: boolean; vendor_id?: string; exists: boolean };
 export type StatementReport = {
   applied: boolean; already_there: number; before_opening: number;
   files: { name: string; format?: string; rows: number; debit_paise: number; credit_paise: number; error?: string; warning?: string }[];
-  add: { id: string; date: string; name: string; narration: string; type: string; direction: "debit" | "credit"; paise: number; known_vendor: boolean }[];
+  add: StatementRow[];
+  /** Every row of the statement in date order, the already recorded ones included. */
+  all: StatementRow[];
 };
 /** A correction to one previewed row, by row id. Empty fields keep what was read. */
-export type StatementEdit = { skip?: boolean; date?: string; name?: string; type?: string; direction?: "debit" | "credit"; paise?: number };
+export type StatementEdit = { skip?: boolean; date?: string; name?: string; type?: string; direction?: "debit" | "credit"; paise?: number; vendor_id?: string };
 /** Without apply the backend only reports what it would add; edits are applied only when saving. */
 export async function importStatements(accountId: string, files: File[], password: string, apply: boolean, edits: Record<string, StatementEdit> = {}) {
   const body = new FormData();
