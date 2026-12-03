@@ -1,4 +1,4 @@
-import { ArrowsLeftRight, ListChecks, Bank, Car,ChartLineUp, ChartPie, ChartDonut, Calendar, CalendarDots, Compass, CreditCard, House, HandCoins, Lightbulb, SquaresFour, Target, UserCircle, Sparkle, Storefront, Tag, type Icon } from "@phosphor-icons/react";
+import { ArrowsLeftRight, ListChecks, Bank, Car,ChartLineUp, ChartPie, ChartDonut, Calendar, CalendarDots, Compass, CreditCard, Heart, House, HandCoins, Lightbulb, SquaresFour, Target, UserCircle, Sparkle, Storefront, Tag, Bed, CheckSquare, Gear, Gift, Image, Receipt, Scales, ShoppingBag, Users, Wallet, type Icon } from "@phosphor-icons/react";
 
 export type NavLink = { href: string; label: string; icon: Icon; ai?: boolean };
 export type NavGroup = { title: string; links: NavLink[] };
@@ -51,9 +51,32 @@ const HOUSEHOLD_GROUPS: NavGroup[] = [
   { title: "Garage", links: [{ href: "/household/vehicles", label: "Vehicles", icon: Car }] },
 ];
 
-/** A product space: its menu, its root page (active only on an exact match) and the four tabs shown on a phone. */
-export type SpaceKey = "personal" | "household";
+const WEDDING_GROUPS: NavGroup[] = [
+  { title: "Overview", links: [
+    { href: "/wedding", label: "Dashboard", icon: SquaresFour },
+    { href: "/wedding/ai-chat", label: "AI Chat", icon: Sparkle, ai: true },
+  ] },
+  { title: "Money", links: [
+    { href: "/wedding/expenses", label: "Expenses", icon: Wallet },
+    { href: "/wedding/splits", label: "Splits", icon: Scales },
+    { href: "/wedding/vendors", label: "Vendors", icon: Storefront },
+    { href: "/wedding/shopping", label: "Shopping", icon: ShoppingBag },
+    { href: "/wedding/receipts", label: "Bill Attachments", icon: Receipt },
+  ] },
+  { title: "Planning", links: [
+    { href: "/wedding/checklist", label: "Checklist", icon: CheckSquare },
+    { href: "/wedding/guests", label: "Guests", icon: Users },
+    { href: "/wedding/hotels", label: "Hotels", icon: Bed },
+    { href: "/wedding/gifts", label: "Gifts", icon: Gift },
+    { href: "/wedding/inspiration", label: "Inspiration", icon: Image },
+  ] },
+  { title: "Setup", links: [{ href: "/wedding/settings", label: "Settings", icon: Gear }] },
+];
+
+/** A product space: its menu, its root page (active only on an exact match) and the tabs shown on a phone. */
+export type SpaceKey = "personal" | "household" | "wedding";
 export const SPACES: Record<SpaceKey, { groups: NavGroup[]; home: string; primary: string[]; icon: Icon }> = {
   personal: { groups: NAV_GROUPS, home: "/personal-finance", primary: ["/personal-finance", "/accounts", "/emis", "/transactions"], icon: UserCircle },
   household: { groups: HOUSEHOLD_GROUPS, home: "/household", primary: ["/household", "/household/budgets", "/household/bills", "/household/owed"], icon: House },
+  wedding: { groups: WEDDING_GROUPS, home: "/wedding", primary: ["/wedding", "/wedding/expenses", "/wedding/checklist", "/wedding/guests"], icon: Heart },
 };

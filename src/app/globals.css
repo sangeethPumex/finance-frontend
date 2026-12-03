@@ -95,3 +95,21 @@ a, button, input, select, summary { touch-action: manipulation; }
   --color-info-bg: #fde8de;
 }
 .space-gradient { background: radial-gradient(120% 140% at 15% 10%, #ff5a14 0%, #e8c9b0 38%, #0f4c5c 100%); }
+
+/* Wedding space: burgundy where the personal UI uses charcoal, near-black text, white surfaces. */
+[data-space="wedding"], :root:has([data-space="wedding"]) {
+  --color-ink: #6d1230;
+  --color-sub: #1a1415;
+  --color-muted: #6e6265;
+  --color-faint: #a2979a;
+  --color-line: #e8dfe1;
+  --color-line-soft: #f1eaec;
+  --color-strong: #d5c5c9;
+  --color-hover: #faf4f5;
+  --color-tint: #f6edef;
+  --color-subtle: #faf4f5;
+  --color-canvas: #ffffff;
+  --color-sidebar: #fbf8f8;
+  --color-surface: #ffffff;
+}
+[data-space="wedding"], :root:has([data-space="wedding"]) body { color: var(--color-sub); }

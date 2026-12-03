@@ -6,7 +6,7 @@ import { AppHeader, MobileNav, Sidebar } from "../organisms";
 import { forgetSaved } from "@/lib/query-cache";
 
 const STORAGE_KEY = "catalyst.nav";
-const ROOT_LABEL: Record<SpaceKey, string> = { personal: "Catalyst", household: "Household" };
+const ROOT_LABEL: Record<SpaceKey, string> = { personal: "Catalyst", household: "Household", wedding: "Wedding" };
 
 /** Sidebar and header around the scrolling content area. */
 export function AppShell({ children, space = "personal" }: { children: React.ReactNode; space?: SpaceKey }) {

@@ -499,3 +499,21 @@ export const useCopilotCheck = () => useMutation({ mutationFn: (body: CheckInput
 // ---- Household: both people's totals, merged on the server ----
 export type HouseholdPerson = { name: string; cashPaise: number; investmentsPaise: number; failed?: boolean; days: { date: string; paise: number; top?: { vendor: string; paise: number } }[] };
 export const useHousehold = () => useQuery({ queryKey: ["household"], queryFn: () => api<{ people: HouseholdPerson[] }>("/household") });
+
+// ---- Wedding planner: one shared set of data; money is paise ----
+export type PlannerEvent = { date?: string; time?: string; venue?: string; address?: string };
+export type PlannerGuests = { invited: number; yes: number; no: number; maybe: number; pending: number; headcountConfirmed: number; headcountInvited: number };
+export type PlannerDashboard = {
+  couple: { names: string; wedding: PlannerEvent; reception: PlannerEvent };
+  budget: { totalPaise: number; spentPaise: number; committedPaise: number; remainingPaise: number };
+  categories: { categoryId: string; name: string; budgetPaise: number; actualPaise: number; paidPaise: number; estimatedPaise: number }[];
+  eventSpend: Record<"wedding" | "reception" | "both", { actualPaise: number; paidPaise: number }>;
+  upcomingPayments: { overdueCount: number; dueWeekPaise: number; items: { id: string; title: string; vendorName: string | null; amountPaise: number; dueDate: string; overdue: boolean }[] };
+  checklist: { total: number; done: number; next: { id: string; title: string; dueDate: string | null; timeframe: string }[] };
+  guests: { total: number; wedding: PlannerGuests; reception: PlannerGuests };
+  hotels: { hotels: number; roomsBooked: number; guestsAssigned: number; guestsNeedingRooms: number; unassignedGuests: number };
+  shopping: { bought: number; remaining: number; remainingEstimatedPaise: number };
+  gifts: { cashTotalPaise: number; count: number };
+  whoPaid: { userId: string; name: string; paidPaise: number }[];
+};
+export const usePlannerDashboard = () => useQuery({ queryKey: ["planner", "dashboard"], queryFn: () => api<PlannerDashboard>("/planner/dashboard") });
