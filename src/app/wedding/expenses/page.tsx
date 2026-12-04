@@ -4,7 +4,7 @@ import { Plus, Wallet } from "@phosphor-icons/react";
 import { useState } from "react";
 import { Badge, Button } from "@/components/atoms";
 import { DatePicker, SectionTitle, StatCard } from "@/components/molecules";
-import { DataTable, FilePicker, FilterSelect, Loaded, ReceiptGrid, RecordDialog, SearchBox, uploadAll } from "@/components/organisms";
+import { BankPayments, DataTable, FilePicker, FilterSelect, Loaded, ReceiptGrid, RecordDialog, SearchBox, uploadAll } from "@/components/organisms";
 import { PageLayout } from "@/components/templates";
 import { inr } from "@/lib/money";
 import { choices, day, EVENTS_OR_BOTH, EXPENSE_STATUSES, labelOf, matches, nameOf, PAYMENT_MODES, send, useCategories, useExpenses, useReceipts, useSave, useTeam, useVendors, type Expense } from "@/lib/planner";
@@ -50,6 +50,7 @@ function ExpenseDialog({ expense, onClose }: { expense: Expense | null; onClose:
       }, expense ? "Expense updated" : "Expense added")}
       onDelete={expense ? () => save(() => send(`/expenses/${expense.id}`, "DELETE"), "Expense deleted") : undefined}
       deleteMessage="This removes the expense from your totals. Linked receipts stay in the gallery.">
+      {expense && <BankPayments expenseId={expense.id} paidPaise={expense.paidPaise} />}
       <SectionTitle>Receipts</SectionTitle>
       <ReceiptGrid receipts={attached} className="mb-3 !grid-cols-4" />
       <div className="flex flex-wrap items-center gap-3">

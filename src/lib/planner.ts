@@ -18,7 +18,7 @@ export type EventKey = "wedding" | "reception";
 export type EventOrBoth = EventKey | "both";
 export type Category = { id: string; name: string; budgetPaise: number; order: number };
 export type Person = { id: string; name: string };
-export type Settings = { coupleNames: string; events: Record<EventKey, { date?: string | null; time?: string; venue?: string; address?: string }>; totalBudgetPaise: number };
+export type Settings = { coupleNames: string; events: Record<EventKey, { date?: string | null; time?: string; venue?: string; address?: string }>; totalBudgetPaise: number; familyContributionPaise: number };
 export type Expense = {
   id: string; item: string; categoryId?: string | null; event: EventOrBoth; vendorId?: string | null;
   estimatedPaise: number; actualPaise: number; advancePaise: number; paidPaise: number; balancePaise: number;

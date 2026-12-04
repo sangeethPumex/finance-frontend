@@ -19,7 +19,10 @@ const EVENT_FIELDS: Field[] = [
     { name: `events.${e.value}.address`, label: `${e.label} address` },
   ]),
 ];
-const BUDGET: Field[] = [{ name: "totalBudgetPaise", label: "Total budget (₹)", type: "money", wide: true }];
+const BUDGET: Field[] = [
+  { name: "totalBudgetPaise", label: "Total budget (₹)", type: "money", wide: true },
+  { name: "familyContributionPaise", label: "Still expected from family (₹)", type: "money", wide: true, hint: "Taken off what you have to pay. Lower it as the money arrives." },
+];
 const CATEGORY: Field[] = [{ name: "name", label: "Name", required: true }, { name: "budgetPaise", label: "Budget (₹)", type: "money" }];
 
 function Categories() {

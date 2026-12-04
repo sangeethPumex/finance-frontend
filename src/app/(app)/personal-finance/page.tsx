@@ -5,10 +5,11 @@ import Link from "next/link";
 import { ArrowDownLeft, ArrowUpRight, Calendar, CalendarCheck, CalendarDots, ChartLineUp, PiggyBank, Sparkle, SquaresFour, Wallet } from "@phosphor-icons/react";
 import { Button } from "@/components/atoms";
 import { Card, Meter, PanelSkeleton, StatCard, StatSkeleton, Tabs, DatePicker } from "@/components/molecules";
-import { AccountBalances, CashflowPanel, NetWorthChart, NowCard, PositionPanel, RecentActivity, RunwayPanel, SpendingHeatmap, WeekAhead } from "@/components/organisms";
+import { AccountBalances, CashflowPanel, CashForecast, NetWorthChart, NowCard, PositionPanel, RecentActivity, RunwayPanel, SpendingHeatmap, WeddingHeadlines, WeekAhead } from "@/components/organisms";
 import { PageLayout } from "@/components/templates";
 import { type PeriodKey, fetchAdvice, useAccounts, useBudgets, useCopilot, useDashboard } from "@/lib/api";
 import { inr } from "@/lib/money";
+import { useWeddingFinance } from "@/lib/wedding-finance";
 
 const PERIODS: { value: PeriodKey; label: string }[] = [
   { value: "month", label: "This month" }, { value: "last", label: "Last month" }, { value: "3m", label: "3 months" }, { value: "custom", label: "Custom" },
@@ -26,6 +27,7 @@ export default function Dashboard() {
   const [custom, setCustom] = useState({ from: "", to: "" });
   const dash = useDashboard(period, custom.from, custom.to), accounts = useAccounts(), budgets = useBudgets(), copilot = useCopilot().data;
   const [advice, setAdvice] = useState<{ text?: string; busy?: boolean; error?: string }>({});
+  const wedding = useWeddingFinance().data; // absent without a planner: the section just stays away
 
   const d = dash.data;
   const customIncomplete = period === "custom" && (!custom.from || !custom.to);
@@ -97,10 +99,10 @@ export default function Dashboard() {
       <Section n="03" title="Cash flow">
         <div className="grid grid-cols-2 gap-4 xl:grid-cols-4">
           <StatCard label="Income" icon={ArrowDownLeft} tone={c.incomePaise > 0 ? "good" : "neutral"} value={inr(c.incomePaise)} sub="Credits typed as income. Transfers and refunds excluded" />
-          <StatCard label="Expenses" icon={ArrowUpRight} value={inr(c.spentPaise)} sub={c.earlierSpentPaise > 0 ? `Incl. ${inr(c.earlierSpentPaise)} before Catalyst` : "Excludes transfers and investments"} />
+          <StatCard label="Expenses" icon={ArrowUpRight} value={inr(c.spentPaise)} sub={c.weddingPaise > 0 ? `Incl. ${inr(c.weddingPaise)} for the wedding` : c.earlierSpentPaise > 0 ? `Incl. ${inr(c.earlierSpentPaise)} before Catalyst` : "Excludes transfers and investments"} />
           <StatCard label="Invested & Saved" icon={PiggyBank} tone="info" value={inr(c.investedPaise)} sub="Categories named like SIP or investment" />
           <StatCard label="Net Cash" icon={Wallet} tone={netTone} value={`${c.netPaise > 0 ? "+" : ""}${inr(c.netPaise)}`}
-            sub={c.savingsRate === undefined ? "No income in this period" : `Savings rate ${Math.round(c.savingsRate * 100)}% = (income − expenses) ÷ income`} />
+            sub={c.savingsRate === undefined ? "No income in this period" : c.weddingPaise > 0 && c.incomePaise > 0 ? `Savings rate ${Math.round(c.savingsRate * 100)}% · ${Math.round(((c.incomePaise - c.spentPaise + c.weddingPaise) / c.incomePaise) * 100)}% without the wedding` : `Savings rate ${Math.round(c.savingsRate * 100)}% = (income − expenses) ÷ income`} />
         </div>
         <div className="mt-4"><CashflowPanel cashflow={c} loading={false} /></div>
       </Section>
@@ -122,14 +124,22 @@ export default function Dashboard() {
         {copilot && <WeekAhead w={copilot.week} className="mt-4" />}
       </Section>
 
-      <Section n="05" title="Financial pulse">
+      {wedding && (
+        <Section n="05" title="Wedding">
+          <WeddingHeadlines r={wedding} />
+          <CashForecast r={wedding} className="mt-4" />
+          <Link href="/wedding-money" className="mt-3 inline-block text-[13px] font-medium text-ink underline">All wedding money: calendar, budget, guests →</Link>
+        </Section>
+      )}
+
+      <Section n={wedding ? "06" : "05"} title="Financial pulse">
         <div className="grid gap-4 xl:grid-cols-3">
           <RecentActivity txns={d.recent} className="xl:col-span-2" />
           <AccountBalances accounts={A} />
         </div>
       </Section>
 
-      <Section n="06" title="Daily spending">
+      <Section n={wedding ? "07" : "06"} title="Daily spending">
         <SpendingHeatmap />
       </Section>
     </PageLayout>

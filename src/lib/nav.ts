@@ -9,6 +9,7 @@ export const NAV_GROUPS: NavGroup[] = [
     { href: "/personal-finance", label: "Dashboard", icon: SquaresFour },
     { href: "/copilot", label: "Copilot", icon: Compass },
     { href: "/insights", label: "Insights", icon: Lightbulb },
+    { href: "/wedding-money", label: "Wedding Money", icon: Heart },
     { href: "/ai", label: "AI Expert", icon: Sparkle, ai: true },
   ] },
   { title: "Money", links: [
