@@ -1,10 +1,11 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { COOKIE, verify } from "@/lib/session";
+import { COOKIE } from "@/lib/session";
 
-export async function middleware(req: NextRequest) {
-  if (await verify(req.cookies.get(COOKIE)?.value)) return NextResponse.next();
+// Only sends people without a session to the login page; the backend checks the session on every call.
+export function middleware(req: NextRequest) {
+  if (req.cookies.get(COOKIE)?.value) return NextResponse.next();
   if (req.nextUrl.pathname.startsWith("/api/")) {
-    return NextResponse.json({ error: { code: "unauthorized", message: "Sign in first" } }, { status: 401 });
+    return NextResponse.json({ error: "Sign in first" }, { status: 401 });
   }
   return NextResponse.redirect(new URL("/login", req.url));
 }

@@ -1,6 +1,6 @@
 // Wedding planner API. One shared set of data; money is integer paise; dates are ISO instants; replies are plain JSON; errors are {error}.
 // The backend serves these under /planner (same routes as the old planner-be, without its {data} wrapper):
-//   GET dashboard · GET,PATCH settings · GET me/team · GET,POST admin/users · PATCH admin/users/:id
+//   GET dashboard · GET,PATCH settings · GET me/team
 //   GET,POST + PATCH,DELETE /:id for categories, expenses, vendors, tasks, shopping, guests, hotels, gifts, inspo, splits, receipts
 //   PATCH tasks/:id/toggle · POST tasks/seed-defaults · POST shopping/:id/convert-to-expense {categoryId?}
 //   POST guests/import {csv} -> ImportResult · GET guests/export (CSV) · GET export?format=xlsx|csv
@@ -17,7 +17,7 @@ import type { Option } from "./planner-form";
 export type EventKey = "wedding" | "reception";
 export type EventOrBoth = EventKey | "both";
 export type Category = { id: string; name: string; budgetPaise: number; order: number };
-export type Person = { id: string; name: string; side: "bride" | "groom"; active: boolean };
+export type Person = { id: string; name: string };
 export type Settings = { coupleNames: string; events: Record<EventKey, { date?: string | null; time?: string; venue?: string; address?: string }>; totalBudgetPaise: number };
 export type Expense = {
   id: string; item: string; categoryId?: string | null; event: EventOrBoth; vendorId?: string | null;

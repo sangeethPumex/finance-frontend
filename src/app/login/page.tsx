@@ -18,13 +18,13 @@ export default function LoginPage() {
     setBusy(true);
     setError("");
     const f = new FormData(e.currentTarget);
-    const res = await fetch("/api/login", { method: "POST", body: JSON.stringify({ username: f.get("username"), pin: f.get("pin") }) });
+    const res = await fetch("/api/login", { method: "POST", body: JSON.stringify({ login: f.get("login"), password: f.get("password") }) });
     if (res.ok) {
       qc.clear(); // signing in as someone else in the same tab must not show the last person's cached data
       forgetSaved();
       window.location.replace("/"); // a full load, so saving starts under the new session
     } else {
-      setError("Wrong username or PIN");
+      setError(((await res.json().catch(() => null)) as { error?: string } | null)?.error ?? "Could not sign in");
       setBusy(false);
     }
   }
@@ -41,8 +41,8 @@ export default function LoginPage() {
             <img src="/catalyst-full.svg" alt="Catalyst" className="h-9 w-auto" />
             <Eyebrow className="mt-3 tracking-[0.2em]">Personal finance</Eyebrow>
           </div>
-          <Input name="username" placeholder="Username" aria-label="Username" autoFocus autoComplete="username" autoCapitalize="none" required className="w-full" />
-          <Input name="pin" type="password" inputMode="numeric" placeholder="PIN" aria-label="PIN" autoComplete="current-password" required className="w-full" />
+          <Input name="login" placeholder="Username or email" aria-label="Username or email" autoFocus autoComplete="username" autoCapitalize="none" required className="w-full" />
+          <Input name="password" type="password" placeholder="Password" aria-label="Password" autoComplete="current-password" required className="w-full" />
           <InlineError error={error} />
           <Button type="submit" loading={busy} size="lg" className="w-full">Sign in</Button>
         </form>

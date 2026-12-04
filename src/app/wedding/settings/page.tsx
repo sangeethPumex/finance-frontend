@@ -2,12 +2,12 @@
 
 import { ArrowDown, ArrowUp, Gear } from "@phosphor-icons/react";
 import { useState } from "react";
-import { Badge, Button } from "@/components/atoms";
+import { Button } from "@/components/atoms";
 import { Card, ListRow, Meter, RowList } from "@/components/molecules";
 import { CreateForm, Loaded, RecordDialog, RecordForm } from "@/components/organisms";
 import { PageLayout } from "@/components/templates";
 import { inr } from "@/lib/money";
-import { EVENTS, labelOf, send, SIDES, useCategories, usePlanner, useSave, type Category, type Person, type Settings } from "@/lib/planner";
+import { EVENTS, send, useCategories, usePlanner, useSave, useTeam, type Category, type Settings } from "@/lib/planner";
 import type { Field } from "@/lib/planner-form";
 
 const EVENT_FIELDS: Field[] = [
@@ -54,21 +54,13 @@ function Categories() {
 }
 
 function People() {
-  const q = usePlanner<Person[]>("admin/users"), save = useSave();
+  const q = useTeam();
   return (
     <Card title="People">
       <p className="mb-3 text-xs text-muted">Who can be picked for “paid by”, “received by” and task assignment.</p>
       <Loaded q={q}>
-        <CreateForm fields={[{ name: "name", placeholder: "Name", required: true }, { name: "side", type: "select", placeholder: "Side", required: true, options: SIDES.slice(0, 2) }]}
-          onSubmit={(v, reset) => { void save(() => send("/admin/users", "POST", { name: v.name.trim(), side: v.side }), "Person added").then((ok) => ok && reset()); }} />
         <RowList>
-          {q.data?.map((p) => (
-            <ListRow key={p.id} title={p.name} subtitle={labelOf(SIDES, p.side)} trailing={
-              <span className="flex items-center gap-2">
-                {!p.active && <Badge variant="bad">Inactive</Badge>}
-                <Button variant="ghost" size="sm" onClick={() => save(() => send(`/admin/users/${p.id}`, "PATCH", { active: !p.active }))}>{p.active ? "Deactivate" : "Reactivate"}</Button>
-              </span>} />
-          ))}
+          {q.rows.map((p) => <ListRow key={p.id} title={p.name} />)}
         </RowList>
       </Loaded>
     </Card>
