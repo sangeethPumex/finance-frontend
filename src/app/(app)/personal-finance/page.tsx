@@ -3,11 +3,10 @@
 import { useState } from "react";
 import Link from "next/link";
 import { ArrowDownLeft, ArrowUpRight, Calendar, CalendarCheck, CalendarDots, ChartLineUp, PiggyBank, Sparkle, SquaresFour, Wallet } from "@phosphor-icons/react";
-import { Button } from "@/components/atoms";
 import { Card, Meter, PanelSkeleton, StatCard, StatSkeleton, Tabs, DatePicker } from "@/components/molecules";
 import { AccountBalances, CashflowPanel, CashForecast, NetWorthChart, NowCard, PositionPanel, RecentActivity, RunwayPanel, SpendingHeatmap, WeddingHeadlines, WeekAhead } from "@/components/organisms";
 import { PageLayout } from "@/components/templates";
-import { type PeriodKey, fetchAdvice, useAccounts, useBudgets, useCopilot, useDashboard } from "@/lib/api";
+import { type PeriodKey, useAccounts, useBudgets, useCopilot, useDashboard } from "@/lib/api";
 import { inr } from "@/lib/money";
 import { useWeddingFinance } from "@/lib/wedding-finance";
 
@@ -26,16 +25,10 @@ export default function Dashboard() {
   const [period, setPeriod] = useState<PeriodKey>("month");
   const [custom, setCustom] = useState({ from: "", to: "" });
   const dash = useDashboard(period, custom.from, custom.to), accounts = useAccounts(), budgets = useBudgets(), copilot = useCopilot().data;
-  const [advice, setAdvice] = useState<{ text?: string; busy?: boolean; error?: string }>({});
   const wedding = useWeddingFinance().data; // absent without a planner: the section just stays away
 
   const d = dash.data;
   const customIncomplete = period === "custom" && (!custom.from || !custom.to);
-
-  async function ask() {
-    setAdvice({ busy: true });
-    try { setAdvice({ text: (await fetchAdvice(period, custom.from, custom.to)).advice }); } catch (e) { setAdvice({ error: e instanceof Error ? e.message : "Could not get advice" }); }
-  }
 
   const action = (
     <div className="flex flex-wrap items-center justify-end gap-2">
@@ -89,11 +82,7 @@ export default function Dashboard() {
 
       <Section n="02" title="Net-worth trajectory">
         <NetWorthChart />
-        <Card title="Catalyst AI" icon={Sparkle} className="mt-4" action={<Button size="sm" variant="ghost" loading={advice.busy} onClick={ask}>{advice.text ? "Ask again" : "Get advice"}</Button>}>
-          {advice.text ? <p className="whitespace-pre-line text-[13px] text-sub">{advice.text}</p>
-            : advice.error ? <p className="text-[13px] text-loss">{advice.error}</p>
-            : <p className="text-[13px] text-muted">A short read of this period&apos;s numbers and what you told Catalyst about yourself.</p>}
-        </Card>
+        <Link href="/ai?q=How%20am%20I%20doing%20this%20month%3F" className="mt-4 inline-flex items-center gap-2 text-[13px] font-medium text-ink underline"><Sparkle size={14} weight="fill" />Ask Catalyst AI how this period went</Link>
       </Section>
 
       <Section n="03" title="Cash flow">
@@ -112,7 +101,7 @@ export default function Dashboard() {
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
           <StatCard label="Next Salary" icon={CalendarCheck} href="/profile" tone={u.salaryPaise > 0 ? "good" : "neutral"} value={u.salaryPaise > 0 ? `${u.daysToSalary} days` : "–"}
             sub={u.salaryPaise > 0 ? `${inr(u.salaryPaise)} expected on the ${u.salaryDay}th. Change in About Me` : "Set salary in About Me"} />
-          <StatCard label="SIPs" icon={ChartLineUp} href="/funds" tone={u.nextSip && u.nextSip.days <= 3 ? "warn" : "info"} value={u.sipMonthlyPaise > 0 ? `${inr(u.sipMonthlyPaise)} / mo` : "–"}
+          <StatCard label="SIPs" icon={ChartLineUp} href="/portfolio?tab=funds" tone={u.nextSip && u.nextSip.days <= 3 ? "warn" : "info"} value={u.sipMonthlyPaise > 0 ? `${inr(u.sipMonthlyPaise)} / mo` : "–"}
             sub={u.nextSip ? `Next: ${u.nextSip.name} in ${u.nextSip.days} day${u.nextSip.days === 1 ? "" : "s"}` : "Add SIPs on the Mutual Funds page"} />
           <StatCard label="EMIs" icon={Calendar} href="/emis" tone={u.emiTone} value={u.emiActive ? `${inr(u.emiMonthlyPaise)} / mo` : "–"}
             sub={u.emiActive ? `${u.emiActive} active · ${inr(u.emiOutstandingPaise)} outstanding${u.nextEmi ? ` · next in ${u.nextEmi.days}d` : ""}` : "Add loans on the EMIs page"}>

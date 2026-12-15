@@ -15,7 +15,7 @@ export function PositionPanel({ p }: { p: Dashboard["position"] }) {
   const change = p.netWorthChangePaise;
   const rows: { label: string; value: string; sub: string; href: string; icon: Icon; tone?: string }[] = [
     { label: "Cash", value: inr(p.cashPaise), sub: `Across ${p.accounts} account${p.accounts === 1 ? "" : "s"}`, href: "/accounts", icon: Bank },
-    { label: "Investments", value: inr(p.currentPaise), href: p.usesFunds ? "/funds" : "/profile", icon: ChartLineUp, tone: p.pnlPaise > 0 ? "text-green-700" : p.pnlPaise < 0 ? "text-red-700" : "",
+    { label: "Investments", value: inr(p.currentPaise), href: p.usesFunds ? "/portfolio?tab=funds" : "/profile", icon: ChartLineUp, tone: p.pnlPaise > 0 ? "text-green-700" : p.pnlPaise < 0 ? "text-red-700" : "",
       sub: p.investedPaise > 0 ? `${inr(p.investedPaise)} invested · ${p.pnlPaise >= 0 ? "+" : ""}${inr(p.pnlPaise)} (${pct(p.pnlPaise / p.investedPaise)})` : "Add holdings in About Me" },
     { label: "Owed", value: inr(p.liabilitiesPaise), sub: "Outstanding EMIs and loans. Not deducted", href: "/emis", icon: HandCoins, tone: p.liabilitiesPaise > 0 ? "text-amber-700" : "" },
   ];

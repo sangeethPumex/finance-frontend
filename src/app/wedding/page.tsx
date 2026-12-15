@@ -50,17 +50,15 @@ function Body({ d }: { d: PlannerDashboard }) {
   const done = checklist.total ? checklist.done / checklist.total : 0;
   const spend = d.categories.filter((c) => c.budgetPaise > 0 || c.actualPaise > 0);
   const biggest = Math.max(...spend.map((c) => Math.max(c.budgetPaise, c.actualPaise)), 1);
-  const topPayer = Math.max(...d.whoPaid.map((p) => p.paidPaise), 1);
   return (
     <div className="space-y-4">
       <div className="grid gap-4 md:grid-cols-2">
         {EVENTS.map((e) => <Countdown key={e} name={e === "wedding" ? "Wedding" : "Reception"} event={d.couple[e]} />)}
       </div>
 
-      <div className="grid grid-cols-2 gap-4 xl:grid-cols-5">
-        <StatCard label={budget.remainingPaise < 0 ? "Over budget" : "Budget remaining"} value={inr(Math.abs(budget.remainingPaise))}
-          tone={budget.remainingPaise < 0 ? "bad" : "neutral"} sub={budget.totalPaise ? `of ${inr(budget.totalPaise)}` : "No budget set"} />
-        <StatCard label="Paid" value={inr(budget.spentPaise)} sub={`${inr(budget.committedPaise)} committed`} />
+      <div className="grid grid-cols-2 gap-4 xl:grid-cols-4">
+        <StatCard label={budget.remainingPaise < 0 ? "Over budget" : "Budget remaining"} value={inr(Math.abs(budget.remainingPaise))} href="/wedding-money"
+          tone={budget.remainingPaise < 0 ? "bad" : "neutral"} sub={`${inr(budget.spentPaise)} paid · full picture against your cash →`} />
         <StatCard label="Due in 7 days" value={inr(due.dueWeekPaise)} tone={due.overdueCount ? "bad" : "neutral"}
           sub={due.overdueCount ? `${due.overdueCount} overdue` : "None overdue"} />
         <StatCard label="Checklist" value={`${Math.round(done * 100)}%`} sub={`${checklist.total - checklist.done} left`}><Meter ratio={done} tone="neutral" /></StatCard>
@@ -109,11 +107,6 @@ function Body({ d }: { d: PlannerDashboard }) {
         <Card title="Hotels"><Figures items={[["Rooms", hotels.roomsBooked], ["Assigned", hotels.guestsAssigned], ["Unassigned", hotels.unassignedGuests]]} /></Card>
         <Card title="Shopping"><Figures items={[["Bought", shopping.bought], ["Left", shopping.remaining], ["Est. cost", inr(shopping.remainingEstimatedPaise)]]} /></Card>
         <Card title="Gifts"><Figures items={[["Cash", inr(gifts.cashTotalPaise)], ["Gifts", gifts.count]]} /></Card>
-        <Card title="Who paid what">
-          {d.whoPaid.length === 0 ? <p className="text-muted">No expense says who paid it yet.</p> : (
-            <div className="space-y-3">{d.whoPaid.map((p) => <BarRow key={p.userId} label={p.name} value={inr(p.paidPaise)} ratio={p.paidPaise / topPayer} />)}</div>
-          )}
-        </Card>
         <Card title="Event split">
           <RowList>
             <ListRow title="Wedding" trailing={inr(eventSpend.wedding.actualPaise)} />

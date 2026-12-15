@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { ArrowRight, BellSlash, CalendarDots, Check, ClockCountdown, CreditCard, Fire, HourglassMedium, Lightbulb, Repeat, Scales, ShoppingBag, Sparkle, Trash, Tray, X } from "@phosphor-icons/react";
-import { type Advice, type CheckResult, type CopilotOverview, type Inbox, type Nudge, type Subscription, type Want, type Week, api, useAct, useCopilotCheck } from "@/lib/api";
+import { type Advice, type CheckResult, type CopilotOverview, type Inbox, type Nudge, type Want, type Week, api, useAct, useCopilotCheck } from "@/lib/api";
 import { cn } from "@/lib/cn";
 import { shortDate } from "@/lib/dates";
 import { inr, rupeesToPaise } from "@/lib/money";
@@ -223,23 +223,6 @@ export function CardAdviceCard({ items, className }: { items: Advice[]; classNam
   return (
     <Card title="Smart card advice" icon={CreditCard} className={className}>
       <ul className="space-y-3">{items.map((a) => <li key={`${a.kind}-${a.card}`}><p className="text-[14px] font-medium text-ink">{a.title}</p><p className="text-[13px] text-sub">{a.body}</p></li>)}</ul>
-    </Card>
-  );
-}
-
-/** Each active recurring charge as what cancelling it would give back. */
-export function SubscriptionsCard({ items }: { items: Subscription[] }) {
-  return (
-    <Card title="What cancelling gives back" icon={Repeat}>
-      {items.length === 0 ? <EmptyState icon={Repeat} className="py-6">No active recurring charges found yet</EmptyState> : (
-        <RowList>
-          {items.map((s) => (
-            <ListRow key={`${s.name}-${s.cadence}`} title={s.name}
-              subtitle={`+${s.runwayDaysPerMonth.toFixed(1)} runway days a month · ${inr(s.yearlyPaise)} a year`}
-              trailing={<span className="flex items-center gap-2">{s.raisedPaise ? <Badge variant="warn">Up {inr(s.raisedPaise)}</Badge> : null}{inr(s.amountPaise)}</span>} />
-          ))}
-        </RowList>
-      )}
     </Card>
   );
 }

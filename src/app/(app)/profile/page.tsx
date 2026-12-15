@@ -53,7 +53,7 @@ export default function AboutMe() {
         <Card title="Investments">
           <div className="space-y-4">
             {BUCKETS.map((b) => b.key === "mf" && hasFunds ? (
-              <p key={b.key} className="text-[13px] text-muted">Mutual funds are tracked on the <Link href="/funds" className="text-ink underline">Mutual Funds</Link> page.</p>
+              <p key={b.key} className="text-[13px] text-muted">Mutual funds are tracked on the <Link href="/portfolio?tab=funds" className="text-ink underline">Mutual Funds</Link> page.</p>
             ) : (
               <div key={b.key} className="grid grid-cols-[110px_1fr_1fr] items-end gap-3">
                 <span className="pb-2 text-[13px] text-sub">{b.label}</span>

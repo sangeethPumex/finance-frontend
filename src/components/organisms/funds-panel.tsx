@@ -38,7 +38,7 @@ function GroupBar({ icon: Icon, title, sub, funds }: { icon: typeof Stack; title
   );
 }
 
-export default function Funds() {
+export function FundsPanel() {
   const dialogs = useDialogs();
   const q = useFunds();
   const act = useAct();

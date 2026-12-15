@@ -1,10 +1,12 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { BellRinging, ChartDonut, Trash } from "@phosphor-icons/react";
 import { Button, Input, Select } from "@/components/atoms";
 import { BarRow, Card, EmptyState, FormField, StatCard, Tabs, DatePicker } from "@/components/molecules";
 import { PageLayout } from "@/components/templates";
+import { FundsPanel } from "@/components/organisms/funds-panel";
+import { StocksPanel } from "@/components/organisms/stocks-panel";
 import { api, type AllocSlice, type Return, type SipCheck, type Target, useAct, useAlerts, useIncome, usePortfolio } from "@/lib/api";
 import { cn } from "@/lib/cn";
 import { inr } from "@/lib/money";
@@ -14,15 +16,20 @@ const pct = (r?: number) => (r == null ? "—" : `${r >= 0 ? "+" : ""}${(r * 100
 const tone = (r?: number) => (r == null ? "neutral" : r >= 0 ? "good" : "bad");
 const day = (iso: string) => new Date(iso).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
 const CLASSES = ["equity", "debt", "gold", "cash"] as const;
-const TABS = [{ value: "mix", label: "Mix & returns" }, { value: "sips", label: "SIP health" }, { value: "income", label: "Income" }, { value: "alerts", label: "Alerts" }] as const;
+const TABS = [{ value: "mix", label: "Mix & returns" }, { value: "funds", label: "Mutual funds" }, { value: "stocks", label: "Stocks" }, { value: "sips", label: "SIP health" }, { value: "income", label: "Income" }, { value: "alerts", label: "Alerts" }] as const;
 type Tab = (typeof TABS)[number]["value"];
 
 export default function Portfolio() {
   const q = usePortfolio();
   const [tab, setTab] = useState<Tab>("mix");
+  // Old links and bookmarks arrive as /portfolio?tab=funds.
+  useEffect(() => { const t = new URLSearchParams(window.location.search).get("tab"); if (TABS.some((x) => x.value === t)) setTab(t as Tab); }, []);
+  const tabs = <div className="mb-4"><Tabs value={tab} onChange={setTab} items={[...TABS]} /></div>;
+  // Funds and Stocks bring their own header (and Add button), so they replace this page's.
+  if (tab === "funds" || tab === "stocks") return <>{tabs}{tab === "funds" ? <FundsPanel /> : <StocksPanel />}</>;
   return (
     <PageLayout title="Portfolio" icon={ChartDonut} error={q.error}>
-      <div className="mb-4"><Tabs value={tab} onChange={setTab} items={[...TABS]} /></div>
+      {tabs}
       {tab === "mix" && q.data && <Mix {...q.data} />}
       {tab === "sips" && q.data && <Sips sips={q.data.sips} />}
       {tab === "income" && <IncomeTab />}

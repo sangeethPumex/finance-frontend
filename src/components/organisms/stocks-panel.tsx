@@ -29,7 +29,7 @@ const toInput = (l: StockLot): StockInput => ({ symbol: l.symbol, quantity: l.qu
 /** form: undefined closed; { symbol } adding (symbol prefilled when adding to a holding); { lot } editing. */
 type FormState = undefined | { lot?: StockLot; symbol?: string };
 
-export default function Stocks() {
+export function StocksPanel() {
   const dialogs = useDialogs();
   const q = useStocks();
   const act = useAct();

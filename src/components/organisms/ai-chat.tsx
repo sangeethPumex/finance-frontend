@@ -22,7 +22,14 @@ const SOURCE: Record<Source, { label: string; dot: string }> = {
   told: { label: "You told me", dot: "bg-sky-400" },
 };
 
-const SUGGESTIONS = ["How am I doing this month?", "What is safe to spend today?", "Can I afford a ₹20,000 purchase this week?", "What if I wait a month to buy a ₹20,000 phone?"];
+/** What differs between spaces: where the questions go and what the empty screen says. Saved chats exist only where the backend keeps them. */
+const SPACES = {
+  finance: { endpoint: "/api/dashboard/chat", history: true, title: "AI Expert", subtitle: "Your personal financial analyst", placeholder: "Ask about your money…",
+    suggestions: ["How am I doing this month?", "What is safe to spend today?", "Can I afford a ₹20,000 purchase this week?", "What if I wait a month to buy a ₹20,000 phone?"] },
+  wedding: { endpoint: "/api/planner/ai/chat", history: false, title: "AI Chat", subtitle: "Ask about your wedding planner", placeholder: "Ask about your wedding…",
+    suggestions: ["How much have we spent vs budget?", "Which payments are still due?", "Does our cash cover the wedding?", "How many guests have confirmed?"] },
+};
+export type ChatSpace = keyof typeof SPACES;
 
 /** Bars compare things side by side; a line follows change over time. Plain SVG/CSS, no chart library. */
 function ChartView({ c }: { c: Chart }) {
@@ -79,7 +86,8 @@ function AnswerView({ a }: { a: Answer }) {
 const plain = (a?: Answer, fallback = "") => (a ? [a.conclusion, ...a.insights.map((t) => `- ${t}`)].join("\n") : fallback);
 
 /** Chat with the finance expert. Each answer is structured (conclusion, figures with where they came from, insights, links); conversations are saved by the backend. */
-export function AiChat() {
+export function AiChat({ space = "finance" }: { space?: ChatSpace }) {
+  const cfg = SPACES[space];
   const [msgs, setMsgs] = useState<Msg[]>([]);
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
@@ -105,11 +113,11 @@ export function AiChat() {
     setInput(""); if (box.current) box.current.style.height = "auto"; setError(""); setBusy(true);
     const ctl = (abort.current = new AbortController());
     try {
-      const res = await fetch("/api/dashboard/chat", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ chatId: chatId.current, messages: history }), signal: ctl.signal });
+      const res = await fetch(cfg.endpoint, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ chatId: chatId.current, messages: history }), signal: ctl.signal });
       if (res.status === 401) { window.location.href = "/login"; return; }
       const json = await res.json().catch(() => null);
       if (!res.ok || !json?.answer) throw new Error(json?.error ?? "The AI is unavailable right now");
-      chatId.current = json.chatId;
+      chatId.current = json.chatId ?? "";
       setMsgs([...history, { role: "assistant", content: json.answer.conclusion, answer: json.answer }]);
     } catch (e) {
       if ((e as Error).name !== "AbortError") setError((e as Error).message);
@@ -152,12 +160,12 @@ export function AiChat() {
       <header className="flex shrink-0 items-center gap-3 pb-4">
         <span className={cn("grid size-9 place-content-center rounded-lg text-white", GRAD)}><Sparkle size={18} weight="fill" /></span>
         <div>
-          <h1 className="text-[18px] font-semibold leading-tight text-ink">AI Expert</h1>
-          <p className="text-[13px] text-muted">Your personal financial analyst</p>
+          <h1 className="text-[18px] font-semibold leading-tight text-ink">{cfg.title}</h1>
+          <p className="text-[13px] text-muted">{cfg.subtitle}</p>
         </div>
         <div className="ml-auto flex gap-1">
           {msgs.length > 0 && !busy && <Button type="button" variant="quiet" size="icon" icon={Plus} aria-label="New chat" onClick={reset} />}
-          <Button type="button" variant="quiet" size="icon" icon={past ? X : ClockCounterClockwise} aria-label={past ? "Close history" : "Past chats"} onClick={openHistory} />
+          {cfg.history && <Button type="button" variant="quiet" size="icon" icon={past ? X : ClockCounterClockwise} aria-label={past ? "Close history" : "Past chats"} onClick={openHistory} />}
         </div>
       </header>
       {past && (
@@ -180,7 +188,7 @@ export function AiChat() {
                 <p className="mt-1 text-[13px] text-muted">Answers use your recorded numbers, exact lookups and what you have told me.</p>
               </div>
               <div className="grid w-full gap-2 sm:grid-cols-2">
-                {SUGGESTIONS.map((q) => <button key={q} type="button" onClick={() => send(q)} className="rounded-xl border border-line bg-surface px-4 py-3 text-left text-[13px] text-sub transition-colors hover:border-orange-400 hover:bg-orange-50">{q}</button>)}
+                {cfg.suggestions.map((q) => <button key={q} type="button" onClick={() => send(q)} className="rounded-xl border border-line bg-surface px-4 py-3 text-left text-[13px] text-sub transition-colors hover:border-orange-400 hover:bg-orange-50">{q}</button>)}
               </div>
             </div>
           ) : msgs.map((m, i) => (
@@ -204,7 +212,7 @@ export function AiChat() {
           {error && <p role="alert" className="pb-2 text-[13px] text-loss">{error}</p>}
           <form onSubmit={(e) => { e.preventDefault(); send(input); }} className="flex items-end gap-2 rounded-2xl border border-strong bg-surface p-2 focus-within:border-orange-500">
             <textarea
-              ref={box} value={input} rows={1} aria-label="Ask a question" placeholder="Ask about your money…"
+              ref={box} value={input} rows={1} aria-label="Ask a question" placeholder={cfg.placeholder}
               onChange={(e) => { setInput(e.target.value); e.target.style.height = "auto"; e.target.style.height = `${e.target.scrollHeight}px`; }}
               onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(input); } }}
               className="max-h-40 min-h-10 flex-1 resize-none border-0 bg-transparent px-2 py-2 text-[16px] outline-none focus-visible:outline-none md:text-[14px]"

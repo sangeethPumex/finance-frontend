@@ -252,9 +252,6 @@ export const useSnapshots = (from?: string, to?: string) =>
 export type SpendDay = { date: string; paise: number; level: 0 | 1 | 2 | 3 | 4; top?: { vendor: string; category: string; paise: number } };
 export const useDailySpend = () => useQuery({ queryKey: ["daily-spend"], queryFn: () => api<SpendDay[]>("/dashboard/daily") });
 
-export const fetchAdvice = (period: PeriodKey, from: string, to: string) =>
-  api<{ advice: string }>(`/dashboard/advice?${periodQuery(period, from, to)}`);
-
 // ---- EMIs and loans: rupees, as typed ----
 export type EmiKind = "loan" | "purchase" | "card";
 export type Payment = { id: string; date: string; kind: "emi" | "extra"; amount: number; principal: number; interest: number; fees: number; reduced: number };
@@ -473,7 +470,6 @@ export type Safe = {
 };
 export type Week = { days: number; inPaise: number; outPaise: number; events: CopilotEvent[]; lowestPaise: number; lowestDate: string; aboveBuffer: boolean; safePerDayPaise: number; priciest?: string };
 export type Advice = { kind: "timing" | "utilisation" | "payoff"; card: string; title: string; body: string; stakePaise: number };
-export type Subscription = { name: string; cadence: string; amountPaise: number; yearlyPaise: number; runwayDaysPerMonth: number; raisedPaise?: number; daysUntil: number };
 export type Nudge = { id: string; kind: string; title: string; body: string; tone: "good" | "warn" | "bad" | "info"; actionLabel?: string; actionHref?: string; ref?: string; stakePaise: number; state: "new" | "dismissed" | "acted"; createdAt: string };
 export type CopilotOverview = {
   safe: Safe;
@@ -481,7 +477,7 @@ export type CopilotOverview = {
   week: Week;
   habits: { noSpendStreak: number; underStreak: number; priciestDay?: string; weekendRatio: number; afterSalaryRatio: number; notes: string[] };
   confidence: { accountsSeen: number; accountsTotal: number; notes: string[] };
-  cardAdvice: Advice[]; subscriptions: Subscription[]; top?: Nudge; owedPaise: number;
+  cardAdvice: Advice[]; top?: Nudge; owedPaise: number;
 };
 export type CheckInput = { name?: string; amountPaise: number; need?: boolean; uses?: number; replacesPaise?: number; onCard?: boolean; date?: string };
 export type CheckResult = {
@@ -516,6 +512,5 @@ export type PlannerDashboard = {
   hotels: { hotels: number; roomsBooked: number; guestsAssigned: number; guestsNeedingRooms: number; unassignedGuests: number };
   shopping: { bought: number; remaining: number; remainingEstimatedPaise: number };
   gifts: { cashTotalPaise: number; count: number };
-  whoPaid: { userId: string; name: string; paidPaise: number }[];
 };
 export const usePlannerDashboard = () => useQuery({ queryKey: ["planner", "dashboard"], queryFn: () => api<PlannerDashboard>("/planner/dashboard") });
