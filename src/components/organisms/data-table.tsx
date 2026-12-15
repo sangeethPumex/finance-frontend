@@ -21,20 +21,23 @@ export type DataTableProps<T> = {
   emptyIcon?: Icon;
   sort?: { field: string; dir: "asc" | "desc" };
   onSort?: (field: string) => void;
+  /** Makes each row clickable. A click on a button, link or field inside the row does not count. */
+  onRowClick?: (row: T) => void;
 };
 
 /** Bordered table with a tinted header row and soft dividers. Shows an empty state when there are no rows. */
-export function DataTable<T>({ columns, rows, rowKey, loading, emptyText = "Nothing here yet", emptyIcon, sort, onSort }: DataTableProps<T>) {
+export function DataTable<T>({ columns, rows, rowKey, loading, emptyText = "Nothing here yet", emptyIcon, sort, onSort, onRowClick }: DataTableProps<T>) {
   if (rows.length === 0) return loading ? null : <EmptyState icon={emptyIcon}>{emptyText}</EmptyState>;
   const [title, ...rest] = columns;
   const actions = rest.filter((c) => !c.header);
   const fields = rest.filter((c) => c.header);
+  const click = (r: T) => onRowClick && ((e: React.MouseEvent) => { if (!(e.target as HTMLElement).closest("button, a, select, input, label, textarea")) onRowClick(r); });
   return (
     <>
       {/* Phone: one card per row; the first column is the title, header-less columns are actions. */}
       <ul className="divide-y divide-line-soft overflow-hidden rounded-lg border border-line md:hidden">
         {rows.map((r) => (
-          <li key={rowKey(r)} className="px-4 py-3 text-[13px] text-sub">
+          <li key={rowKey(r)} onClick={click(r)} className={cn("px-4 py-3 text-[13px] text-sub", onRowClick && "cursor-pointer")}>
             <div className="flex items-center justify-between gap-2">
               <div className="min-w-0 font-medium text-ink">{title.cell(r)}</div>
               {actions.length > 0 && <div className="flex shrink-0 items-center gap-1">{actions.map((c) => <span key={c.key}>{c.cell(r)}</span>)}</div>}
@@ -69,7 +72,7 @@ export function DataTable<T>({ columns, rows, rowKey, loading, emptyText = "Noth
           </thead>
           <tbody>
             {rows.map((r) => (
-              <tr key={rowKey(r)} className="border-b border-line-soft transition-colors last:border-0 hover:bg-hover">
+              <tr key={rowKey(r)} onClick={click(r)} className={cn("border-b border-line-soft transition-colors last:border-0 hover:bg-hover", onRowClick && "cursor-pointer")}>
                 {columns.map((c) => (
                   <td key={c.key} className={cn("px-4 py-3 align-middle", c.align === "right" && "text-right", c.className)}>{c.cell(r)}</td>
                 ))}

@@ -2,12 +2,12 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
-import { ArrowDownLeft, ArrowsLeftRight, ArrowUpRight, ArrowUUpLeft, CalendarCheck, CreditCard, HandCoins, Money, PencilSimple, SplitHorizontal, Trash, type Icon } from "@phosphor-icons/react";
+import { ArrowDownLeft, ArrowsLeftRight, ArrowUpRight, ArrowUUpLeft, CalendarCheck, CreditCard, HandCoins, MapPin, Money, PencilSimple, SplitHorizontal, Trash, type Icon } from "@phosphor-icons/react";
 import { api, TXN_KEYS, useAct, useTxnCache, useCopilot, useVendors, useWrite, type Account, type Card, type Category, type Txn } from "@/lib/api";
 import { shortDateTime } from "@/lib/dates";
 import { inr } from "@/lib/money";
 import { cn } from "@/lib/cn";
-import { isDebit, signed, sourceLabel, vendorLabel } from "@/lib/txn";
+import { hasLocation, isDebit, signed, sourceLabel, vendorLabel } from "@/lib/txn";
 import { Button, CategoryLabel, Select } from "../atoms";
 import { useDialogs } from "./dialogs";
 import { OwedDialog } from "./owed-dialog";
@@ -105,9 +105,11 @@ export type TransactionsTableProps = {
   emptyText?: string;
   sort?: DataTableProps<Txn>["sort"];
   onSort?: (field: string) => void;
+  /** Opens the details of a transaction: a click on its row or on its payee. */
+  onOpen?: (t: Txn) => void;
 };
 
-export function TransactionsTable({ txns, accounts, cards, categories, loading, emptyText = "No transactions yet", sort, onSort }: TransactionsTableProps) {
+export function TransactionsTable({ txns, accounts, cards, categories, loading, emptyText = "No transactions yet", sort, onSort, onOpen }: TransactionsTableProps) {
   const [owing, setOwing] = useState<Txn | null>(null);
   const [editing, setEditing] = useState<Txn | null>(null);
   const dialogs = useDialogs();
@@ -125,7 +127,13 @@ export function TransactionsTable({ txns, accounts, cards, categories, loading, 
       key: "vendor",
       header: "Vendor",
       sortKey: "vendor",
-      cell: (t) => <span className="flex items-center gap-3"><DirectionBadge t={t} /><span className="font-medium text-ink">{nameOf(t)}</span></span>,
+      cell: (t) => (
+        <span className="flex items-center gap-3">
+          <DirectionBadge t={t} />
+          {onOpen ? <button type="button" onClick={() => onOpen(t)} className="text-left font-medium text-ink hover:underline">{nameOf(t)}</button> : <span className="font-medium text-ink">{nameOf(t)}</span>}
+          {hasLocation(t) && <MapPin size={14} weight="fill" aria-label="Has a location" className="shrink-0 text-info"><title>Has a location</title></MapPin>}
+        </span>
+      ),
     },
     {
       key: "category",
@@ -161,7 +169,7 @@ export function TransactionsTable({ txns, accounts, cards, categories, loading, 
   ];
   return (
     <>
-      <DataTable columns={columns} rows={txns} rowKey={(t) => t.id} loading={loading} sort={sort} onSort={onSort} emptyIcon={ArrowsLeftRight} emptyText={emptyText} />
+      <DataTable columns={columns} rows={txns} rowKey={(t) => t.id} loading={loading} sort={sort} onSort={onSort} onRowClick={onOpen} emptyIcon={ArrowsLeftRight} emptyText={emptyText} />
       {editing && <TransactionDialog key={editing.id} txn={editing} onClose={() => setEditing(null)} />}
       {owing && <OwedDialog key={owing.id} txn={owing} onClose={() => setOwing(null)} />}
       {splitting && <SplitDialog key={splitting.id} txn={splitting} onClose={() => setSplitting(null)} />}

@@ -19,6 +19,11 @@ export const isSpend = (t: Txn) => ["expense", "atm", "emi"].includes(t.type) &&
 
 export const vendorLabel = (t: Txn) => t.raw_vendor || t.upi_id || "Unknown";
 
+/** True when the phone sent a place for this payment. Both coordinates come together; 0 is a real value, so test for null. */
+export const hasLocation = (t: Txn): t is Txn & { lat: number; lng: number } => t.lat != null && t.lng != null;
+
+export const mapsUrl = (lat: number, lng: number) => `https://www.google.com/maps/search/?api=1&query=${lat},${lng}`;
+
 export function sourceLabel(t: Txn, accounts: Account[], cards: Card[]): string {
   const a = accounts.find((x) => x.id === t.account_id);
   if (a) return a.name;

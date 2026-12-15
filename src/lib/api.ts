@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
+import { vendorLabel } from "@/lib/txn";
 
 export type Account = {
   id: string; name: string; bank: string; last4: string;
@@ -52,6 +53,8 @@ export type Txn = {
   /** One payment spread over several categories; the parts add up to amount_paise. */
   splits?: { category_id: string; paise: number }[];
   needs_review: boolean; review_reason?: string; suggested_category_id?: string;
+  /** Where the payment was made, when the phone sent it. Absent when unknown; accuracy_m is the radius of doubt in metres. */
+  lat?: number; lng?: number; accuracy_m?: number;
 };
 
 export type Summary = {
@@ -93,6 +96,11 @@ export const useAccount = (id: string) => useQuery({ queryKey: ["account", id], 
 export const useAccountTxns = (id: string) => useQuery({ queryKey: ["transactions", "account", id], queryFn: () => api<Txn[]>(`/transactions?limit=200&account_id=${id}`) });
 export const useCategories = list<Category>("categories");
 export const useVendors = list<Vendor>("vendors");
+/** The name to show for a transaction: its saved vendor's, else the raw UPI id or SMS text. */
+export function useTxnName() {
+  const names = new Map((useVendors().data ?? []).map((v) => [v.id, v.name]));
+  return (t: Txn) => (t.vendor_id && names.get(t.vendor_id)) || vendorLabel(t);
+}
 /** Money someone owes that no bank payment backs (a GPay group, cash lent). paid_at is set once it is paid. */
 export type Debt = { id: string; person: string; group?: string; source: string; note?: string; amount_paise: number; paid_at?: string; created_at: string };
 export const useDebts = list<Debt>("debts");
@@ -146,9 +154,10 @@ export const usePatterns = () => useQuery({ queryKey: ["patterns"], queryFn: () 
 
 export const useSummary = () => useQuery({ queryKey: ["summary"], queryFn: () => api<Summary>("/summary") });
 /** Narrows the transaction list; blanks are ignored. Dates are YYYY-MM-DD, min and max are rupees. */
-export type TxnFilter = Partial<Record<"q" | "category_id" | "account_id" | "card_id" | "vendor_id" | "vendor_keys" | "direction" | "from" | "to" | "min" | "max" | "status", string> & { needs_review: boolean; owed: boolean }>;
-export const useTransactions = (f: TxnFilter = {}, limit = 100) =>
+export type TxnFilter = Partial<Record<"q" | "category_id" | "account_id" | "card_id" | "vendor_id" | "vendor_keys" | "direction" | "from" | "to" | "min" | "max" | "status", string> & { needs_review: boolean; owed: boolean; has_location: boolean }>;
+export const useTransactions = (f: TxnFilter = {}, limit = 100, enabled = true) =>
   useQuery({
+    enabled,
     queryKey: ["transactions", f, limit],
     queryFn: () => api<Txn[]>(`/transactions?${new URLSearchParams([["limit", String(limit)], ...Object.entries(f).filter(([, v]) => v).map(([k, v]) => [k, String(v)])])}`),
     placeholderData: (prev) => prev, // keep the old rows while a typed search loads

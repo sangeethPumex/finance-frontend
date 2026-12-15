@@ -2,11 +2,11 @@
 
 import { Suspense, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { ArrowsLeftRight, Plus } from "@phosphor-icons/react";
+import { ArrowsLeftRight, MapTrifold, Plus } from "@phosphor-icons/react";
 import { Button } from "@/components/atoms";
-import { TransactionDialog, Pager, TransactionsFilters, TransactionsTable } from "@/components/organisms";
+import { TransactionDetail, TransactionDialog, Pager, TransactionsFilters, TransactionsMap, TransactionsTable } from "@/components/organisms";
 import { PageLayout } from "@/components/templates";
-import { type Sort, type TxnFilter, useAccounts, useCards, useCategories, useTransactionsPage } from "@/lib/api";
+import { type Sort, type Txn, type TxnFilter, useAccounts, useCards, useCategories, useTransactionsPage } from "@/lib/api";
 
 const SIZES = [25, 50, 100, 200];
 
@@ -18,6 +18,8 @@ function Transactions() {
   const [size, setSize] = useState(50);
   const [sort, setSort] = useState<Sort | undefined>();
   const [adding, setAdding] = useState(false);
+  const [mapView, setMapView] = useState(false);
+  const [open, setOpen] = useState<Txn | null>(null);
   const setFilter = (f: TxnFilter) => { setFilterState(f); setPage(1); };
   // Click a column: ascending, then descending, then back to newest first.
   const toggleSort = (field: string) => { setSort((o) => (o?.field !== field ? { field, dir: "asc" } : o.dir === "asc" ? { field, dir: "desc" } : undefined)); setPage(1); };
@@ -32,9 +34,15 @@ function Transactions() {
       title="Transactions"
       icon={ArrowsLeftRight}
       error={txns.error}
-      action={<Button icon={Plus} onClick={() => setAdding(true)}>Add transaction</Button>}
+      action={(
+        <span className="flex items-center gap-2">
+          <Button variant={mapView ? "solid" : "ghost"} icon={MapTrifold} aria-pressed={mapView} onClick={() => setMapView(!mapView)}>Map view</Button>
+          <Button icon={Plus} onClick={() => setAdding(true)}>Add transaction</Button>
+        </span>
+      )}
     >
       <TransactionsFilters value={filter} onChange={setFilter} accounts={accounts.data ?? []} cards={cards.data ?? []} categories={cats.data ?? []} />
+      {mapView ? <TransactionsMap filter={filter} onOpen={setOpen} /> : <>
       <TransactionsTable
         txns={items}
         accounts={accounts.data ?? []}
@@ -44,8 +52,11 @@ function Transactions() {
         sort={sort}
         onSort={toggleSort}
         emptyText={searching ? "No transactions match these filters" : "No transactions yet"}
+        onOpen={setOpen}
       />
       <Pager page={page} pages={pages} total={total} limit={size} onPage={setPage} onLimit={(n) => { setSize(n); setPage(1); }} sizes={SIZES} />
+      </>}
+      {open && <TransactionDetail key={open.id} txn={open} onClose={() => setOpen(null)} />}
       {adding && <TransactionDialog onClose={() => setAdding(false)} />}
     </PageLayout>
   );
