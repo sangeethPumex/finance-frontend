@@ -110,6 +110,14 @@ const paged = <T,>(key: string) => (req: PageReq) =>
   });
 /** One page of vendors or categories: search, sort and filter all happen on the server. */
 export const useVendorsPage = paged<Vendor>("vendors");
+/** Payments with no vendor, grouped by payee: keys are the spellings folded together ("TRANS ASIA" and "TransAsia" share one). */
+export type PayeeCluster = {
+  keys: string[]; name: string; names: string[] | null; upis: string[] | null; count: number; paise: number; last: string;
+  flags: ("no_name" | "short" | "unreadable")[]; suggest?: { vendor_id: string; name: string; why: "same" | "prefix" | "typo" | "upi" };
+};
+export type VendorDuplicate = { a_id: string; a_name: string; b_id: string; b_name: string; why: string };
+export const useUnmatched = () => useQuery({ queryKey: ["vendors", "unmatched"], queryFn: () => api<{ clusters: PayeeCluster[]; duplicates: VendorDuplicate[] }>("/vendors/unmatched") });
+export type LinkResult = { vendor_id: string; linked: number; aliases: string[]; taken: string[] };
 export const useCategoriesPage = paged<Category>("categories");
 export type BudgetStatus = { id: string; category_id: string; limit_paise: number; spent_paise: number; ratio: number; level: "ok" | "warn" | "over" };
 export const useBudgets = () => useQuery({ queryKey: ["budgets"], queryFn: () => api<BudgetStatus[]>("/budgets") });
@@ -138,7 +146,7 @@ export const usePatterns = () => useQuery({ queryKey: ["patterns"], queryFn: () 
 
 export const useSummary = () => useQuery({ queryKey: ["summary"], queryFn: () => api<Summary>("/summary") });
 /** Narrows the transaction list; blanks are ignored. Dates are YYYY-MM-DD, min and max are rupees. */
-export type TxnFilter = Partial<Record<"q" | "category_id" | "account_id" | "card_id" | "direction" | "from" | "to" | "min" | "max" | "status", string> & { needs_review: boolean; owed: boolean }>;
+export type TxnFilter = Partial<Record<"q" | "category_id" | "account_id" | "card_id" | "vendor_id" | "vendor_keys" | "direction" | "from" | "to" | "min" | "max" | "status", string> & { needs_review: boolean; owed: boolean }>;
 export const useTransactions = (f: TxnFilter = {}, limit = 100) =>
   useQuery({
     queryKey: ["transactions", f, limit],

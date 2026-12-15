@@ -1,13 +1,28 @@
 "use client";
 
+import { useState } from "react";
 import { Storefront } from "@phosphor-icons/react";
 import { Select } from "@/components/atoms";
-import { CreateForm, Pager, SearchBox, VendorsTable, type FieldDef } from "@/components/organisms";
+import { Tabs } from "@/components/molecules";
+import { CreateForm, Pager, SearchBox, UnmatchedPayees, VendorsTable, type FieldDef } from "@/components/organisms";
 import { PageLayout } from "@/components/templates";
-import { api, NAME_KEYS, useCategories, useVendorsPage, useWrite } from "@/lib/api";
+import { api, NAME_KEYS, useCategories, useUnmatched, useVendorsPage, useWrite } from "@/lib/api";
 import { usePaging } from "@/lib/paging";
 
 export default function Page() {
+  const unmatched = useUnmatched(), [tab, setTab] = useState<"unmatched" | "vendors">();
+  const open = unmatched.data?.clusters.reduce((n, c) => n + c.count, 0) ?? 0, dups = unmatched.data?.duplicates.length ?? 0;
+  // Open on what needs doing; once a tab is picked, stay there.
+  const view = tab ?? (open + dups > 0 ? "unmatched" : "vendors");
+  return (
+    <PageLayout title="Vendors" icon={Storefront} error={unmatched.error}>
+      <div className="mb-6"><Tabs value={view} onChange={setTab} items={[{ value: "unmatched", label: `Needs a vendor${unmatched.data ? ` · ${open}` : ""}` }, { value: "vendors", label: "All vendors" }]} /></div>
+      {view === "unmatched" ? <UnmatchedPayees /> : <AllVendors />}
+    </PageLayout>
+  );
+}
+
+function AllVendors() {
   const paging = usePaging({ limit: 10 });
   const vendors = useVendorsPage(paging.req), cats = useCategories();
   const { items = [], pages = 1, total = 0 } = vendors.data ?? {};
@@ -18,7 +33,8 @@ export default function Page() {
   ];
   const filtered = !!paging.req.search || Object.values(paging.filter).some(Boolean);
   return (
-    <PageLayout title="Vendors" icon={Storefront} error={vendors.error}>
+    <>
+      {vendors.error && <p className="mb-4 text-[13px] text-loss">{vendors.error.message}</p>}
       <CreateForm className="mb-6" fields={fields} pending={add.isPending} error={add.error}
         onSubmit={(v, done) => { add.mutate({ name: v.name, category_id: v.category || undefined, aliases: [v.name.toLowerCase()] }, { onSuccess: done }); }} />
       <div className="mb-4 flex flex-wrap items-center gap-2">
@@ -36,6 +52,6 @@ export default function Page() {
       <VendorsTable vendors={items} total={total} categories={cats.data ?? []} loading={vendors.isLoading} sort={paging.sort} onSort={paging.toggleSort}
         emptyText={filtered ? "No vendors match" : undefined} />
       <Pager page={paging.page} pages={pages} total={total} limit={paging.size} onPage={paging.setPage} onLimit={paging.setSize} />
-    </PageLayout>
+    </>
   );
 }

@@ -113,3 +113,7 @@ a, button, input, select, summary { touch-action: manipulation; }
   --color-surface: #ffffff;
 }
 [data-space="wedding"], :root:has([data-space="wedding"]) body { color: var(--color-sub); }
+
+/* Frosted plot area behind line charts: a pale pane with a soft blur and a hairline highlight. */
+.glass { background: linear-gradient(160deg, rgb(255 255 255 / .75), rgb(255 255 255 / .35)); border: 1px solid rgb(255 255 255 / .8); border-radius: 14px; box-shadow: 0 1px 0 rgb(255 255 255 / .9) inset, 0 8px 24px -12px rgb(28 28 27 / .12); backdrop-filter: blur(14px) saturate(1.2); -webkit-backdrop-filter: blur(14px) saturate(1.2); }
+.glass-plot { background: radial-gradient(120% 90% at 20% 0%, rgb(124 58 237 / .07), transparent 60%), radial-gradient(100% 90% at 100% 100%, rgb(31 138 91 / .07), transparent 60%), var(--color-canvas); border-radius: 14px; border: 1px solid var(--color-line-soft); }

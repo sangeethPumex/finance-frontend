@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { cn } from "@/lib/cn";
 import { type NWPoint, type NWRange, useNetWorth } from "@/lib/api";
 import { inr } from "@/lib/money";
+import { smooth } from "@/components/molecules/charts";
 
 type View = "networth" | "assets" | "cash";
 const VIEWS: { value: View; label: string }[] = [{ value: "networth", label: "Net worth" }, { value: "assets", label: "Net worth vs owed" }, { value: "cash", label: "Cash" }];
@@ -14,19 +15,6 @@ const SERIES: Record<View, { label: string; get: (p: NWPoint) => number | undefi
   networth: [{ label: "Net worth", get: (p) => p.netWorthPaise, color: INK }],
   assets: [{ label: "Net worth", get: (p) => p.netWorthPaise, color: INK }, { label: "Owed", get: (p) => p.owedPaise, color: RED }],
   cash: [{ label: "Cash", get: (p) => p.cashPaise, color: GREEN }],
-};
-/** Monotone cubic through the points: smooth, but never overshoots a flat stretch into a bump. */
-const smooth = (pts: number[][]) => {
-  const n = pts.length;
-  if (n < 3) return pts.map(([px, py], i) => `${i ? "L" : "M"}${px.toFixed(1)},${py.toFixed(1)}`).join("");
-  const dx = pts.slice(1).map((p, i) => p[0] - pts[i][0]), sl = pts.slice(1).map((p, i) => (dx[i] ? (p[1] - pts[i][1]) / dx[i] : 0));
-  const m = pts.map((_, i) => (i === 0 ? sl[0] : i === n - 1 ? sl[n - 2] : sl[i - 1] * sl[i] <= 0 ? 0 : (sl[i - 1] + sl[i]) / 2));
-  for (let i = 0; i < n - 1; i++) {
-    if (sl[i] === 0) { m[i] = m[i + 1] = 0; continue; }
-    const a = m[i] / sl[i], b = m[i + 1] / sl[i], h = Math.hypot(a, b);
-    if (h > 3) { m[i] = (3 * a / h) * sl[i]; m[i + 1] = (3 * b / h) * sl[i]; }
-  }
-  return pts.slice(1).reduce((d, p, i) => `${d}C${(pts[i][0] + dx[i] / 3).toFixed(1)},${(pts[i][1] + m[i] * dx[i] / 3).toFixed(1)} ${(p[0] - dx[i] / 3).toFixed(1)},${(p[1] - m[i + 1] * dx[i] / 3).toFixed(1)} ${p[0].toFixed(1)},${p[1].toFixed(1)}`, `M${pts[0][0].toFixed(1)},${pts[0][1].toFixed(1)}`);
 };
 const PAD = { l: 8, r: 64, t: 24, b: 22 };
 const day = (d: string) => new Date(`${d}T00:00:00Z`).getTime();
@@ -81,7 +69,7 @@ export function NetWorthChart() {
         </div>
       </div>
 
-      <div ref={box} className="mt-4">
+      <div ref={box} className="glass-plot mt-4 overflow-hidden">
       <svg viewBox={`0 0 ${W} ${H}`} width={W} height={H} className="block touch-pan-y" role="img" aria-label="Net worth over time, with a dashed projection"
         onPointerLeave={() => setHover(undefined)}
         onPointerMove={(e) => {

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { GitMerge, Storefront, Trash } from "@phosphor-icons/react";
+import { Eye, GitMerge, Storefront, Trash } from "@phosphor-icons/react";
 import { api, NAME_KEYS, useListCache, useWrite, type Category, type Vendor } from "@/lib/api";
 import { Button, CategoryLabel } from "../atoms";
 import { InlineError, Tag } from "../molecules";
@@ -9,6 +9,7 @@ import { DataTable, type Column, type DataTableProps } from "./data-table";
 import { useDialogs } from "./dialogs";
 import { EditDialog } from "./edit-dialog";
 import { MergeVendorDialog } from "./merge-vendor-dialog";
+import { PayeeTxnsDialog } from "./unmatched-payees";
 
 const patch = (v: Vendor, body: object) => api(`/vendors/${v.id}`, { method: "PATCH", body });
 
@@ -71,6 +72,16 @@ function MergeCell({ v }: { v: Vendor }) {
   );
 }
 
+function PaymentsCell({ v }: { v: Vendor }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <Button variant="quiet" size="icon" icon={Eye} aria-label={`See payments of ${v.name}`} title="See payments" onClick={() => setOpen(true)} />
+      {open && <PayeeTxnsDialog title={v.name} filter={{ vendor_id: v.id }} onClose={() => setOpen(false)} />}
+    </>
+  );
+}
+
 export function VendorsTable({ vendors, categories, loading, emptyText, sort, onSort }: {
   vendors: Vendor[]; total: number; categories: Category[]; loading?: boolean; emptyText?: string; sort?: DataTableProps<Vendor>["sort"]; onSort?: (field: string) => void;
 }) {
@@ -79,7 +90,7 @@ export function VendorsTable({ vendors, categories, loading, emptyText, sort, on
     { key: "name", header: "Vendor", sortKey: "name", cell: (v) => v.name },
     { key: "category", header: "Category", cell: (v) => { const c = v.category_id ? byId.get(v.category_id) : undefined; return <span className="text-muted">{c ? <CategoryLabel name={c.name} icon={c.icon} /> : "—"}</span>; } },
     { key: "aliases", header: "Aliases", cell: (v) => <AliasList v={v} /> },
-    { key: "actions", header: "", align: "right", cell: (v) => <span className="flex items-center justify-end gap-1"><EditVendor v={v} categories={categories} /><MergeCell v={v} /><DeleteCell v={v} /></span> },
+    { key: "actions", header: "", align: "right", cell: (v) => <span className="flex items-center justify-end gap-1"><PaymentsCell v={v} /><EditVendor v={v} categories={categories} /><MergeCell v={v} /><DeleteCell v={v} /></span> },
   ];
   return <DataTable columns={columns} rows={vendors} rowKey={(v) => v.id} loading={loading} sort={sort} onSort={onSort} emptyIcon={Storefront} emptyText={emptyText ?? "No vendors yet. Save one from a transaction that needs review."} />;
 }

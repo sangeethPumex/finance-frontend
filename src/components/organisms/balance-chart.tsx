@@ -5,6 +5,7 @@ import { cn } from "@/lib/cn";
 import { type DailySnapshot, useSnapshots } from "@/lib/api";
 import { bankName } from "@/lib/banks";
 import { inr } from "@/lib/money";
+import { smooth } from "@/components/molecules/charts";
 
 const RANGES = [{ v: "1M", days: 30 }, { v: "3M", days: 91 }, { v: "6M", days: 182 }, { v: "1Y", days: 365 }] as const;
 const COLORS = ["#1c1c1b", "#1f8a5b", "#7c3aed", "#d9a406", "#c62828", "#2563eb", "#0e7490", "#be185d"];
@@ -45,7 +46,7 @@ export function BalanceChart() {
   const x0 = t(rows[0].date), x1 = t(rows[rows.length - 1].date);
   const x = (d: string) => PAD.l + (x1 === x0 ? 0 : ((t(d) - x0) / (x1 - x0)) * (W - PAD.l - PAD.r));
   const y = (v: number) => PAD.t + (1 - (v - lo) / (hi - lo)) * (H - PAD.t - PAD.b);
-  const line = (get: (d: DailySnapshot) => number | undefined) => rows.flatMap((d) => { const v = get(d); return v === undefined ? [] : [`${x(d.date).toFixed(1)},${y(v).toFixed(1)}`]; }).join(" ");
+  const line = (get: (d: DailySnapshot) => number | undefined) => smooth(rows.flatMap((d) => { const v = get(d); return v === undefined ? [] : [[x(d.date), y(v)]]; }));
   const ticks = [0, 1, 2, 3].map((i) => lo + ((hi - lo) * i) / 3);
   const cur = hover === undefined ? rows[rows.length - 1] : rows[hover];
   const first = days[0], last = days[days.length - 1];
@@ -66,17 +67,23 @@ export function BalanceChart() {
         </div>
       </div>
 
-      <div ref={box} className="mt-4">
+      <div ref={box} className="glass-plot relative mt-4 overflow-hidden">
         <svg viewBox={`0 0 ${W} ${H}`} width={W} height={H} className="block touch-pan-y" role="img" aria-label="Balance of each account over time"
           onPointerLeave={() => setHover(undefined)}
           onPointerMove={(e) => { const px = e.clientX - e.currentTarget.getBoundingClientRect().left; setHover(rows.reduce((b, d, i) => (Math.abs(x(d.date) - px) < Math.abs(x(rows[b].date) - px) ? i : b), 0)); }}>
           {ticks.map((v) => <g key={v}><line x1={PAD.l} x2={W - PAD.r} y1={y(v)} y2={y(v)} className="stroke-line-soft" /><text x={PAD.l - 6} y={y(v) + 4} textAnchor="end" className="fill-muted text-[11px]">{short(v)}</text></g>)}
-          {shown.map((s) => <polyline key={s.id} points={line(s.get)} fill="none" stroke={s.color} strokeWidth={s.id === "total" ? 2.25 : 1.75} strokeDasharray={s.id === "total" ? "5 4" : undefined} strokeLinejoin="round" />)}
+          <defs><linearGradient id="bal-total" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor={COLORS[0]} stopOpacity={0.16} /><stop offset="1" stopColor={COLORS[0]} stopOpacity={0} /></linearGradient></defs>
+          {shown.some((s) => s.id === "total") && <path d={`${line(series[series.length - 1].get)}L${x(rows[rows.length - 1].date)},${H - PAD.b}L${x(rows[0].date)},${H - PAD.b}Z`} fill="url(#bal-total)" />}
+          {shown.map((s) => <path key={s.id} d={line(s.get)} fill="none" stroke={s.color} strokeWidth={s.id === "total" ? 2.25 : 1.75} strokeDasharray={s.id === "total" ? "5 4" : undefined} strokeLinecap="round" strokeLinejoin="round" />)}
           {hover !== undefined && <line x1={x(cur.date)} x2={x(cur.date)} y1={PAD.t} y2={H - PAD.b} className="stroke-strong" />}
           {hover !== undefined && shown.map((s) => { const v = s.get(cur); return v === undefined ? null : <circle key={s.id} cx={x(cur.date)} cy={y(v)} r={4} fill={s.color} />; })}
           <text x={PAD.l} y={H - 4} className="fill-muted text-[11px]">{fmt(rows[0].date)}</text>
           <text x={W - PAD.r} y={H - 4} textAnchor="end" className="fill-muted text-[11px]">{fmt(rows[rows.length - 1].date)}</text>
         </svg>
+        {hover !== undefined && (() => { const tv = cur && series[series.length - 1].get(cur); return tv === undefined ? null : (
+          <div className="glass pointer-events-none absolute top-2 px-3 py-1.5 text-[12px]" style={{ left: Math.min(Math.max(x(cur.date) - 56, 4), W - 124) }}>
+            <p className="text-muted">{fmt(cur.date)}</p><p className="num font-semibold text-ink">{inr(tv)}</p>
+          </div>); })()}
       </div>
 
       <ul className="mt-3 grid gap-x-6 gap-y-1.5 text-[13px] sm:grid-cols-2">

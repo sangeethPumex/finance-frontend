@@ -1,3 +1,4 @@
+import { useId } from "react";
 import { cn } from "@/lib/cn";
 
 export const toneText = { good: "text-gain", bad: "text-loss", warn: "text-warn", info: "text-info", neutral: "text-ink" } as const;
@@ -6,14 +7,29 @@ export const toneSoft = { good: "bg-gain-bg", bad: "bg-loss-bg", warn: "bg-warn-
 /** Icon chip: a light tint of the tone with the tone as the glyph colour. */
 export const toneChip = { good: "bg-gain/10 text-gain", bad: "bg-loss/10 text-loss", warn: "bg-warn/10 text-warn", info: "bg-info/10 text-info", neutral: "bg-tint text-ink" } as const;
 
-/** Filled line chart of a series, stretched to its box. */
+/** Monotone cubic through the points: smooth, but never overshoots a flat stretch into a bump. */
+export const smooth = (pts: number[][]) => {
+  const n = pts.length;
+  if (n < 3) return pts.map(([px, py], i) => `${i ? "L" : "M"}${px.toFixed(1)},${py.toFixed(1)}`).join("");
+  const dx = pts.slice(1).map((p, i) => p[0] - pts[i][0]), sl = pts.slice(1).map((p, i) => (dx[i] ? (p[1] - pts[i][1]) / dx[i] : 0));
+  const m = pts.map((_, i) => (i === 0 ? sl[0] : i === n - 1 ? sl[n - 2] : sl[i - 1] * sl[i] <= 0 ? 0 : (sl[i - 1] + sl[i]) / 2));
+  for (let i = 0; i < n - 1; i++) {
+    if (sl[i] === 0) { m[i] = m[i + 1] = 0; continue; }
+    const a = m[i] / sl[i], b = m[i + 1] / sl[i], h = Math.hypot(a, b);
+    if (h > 3) { m[i] = (3 * a / h) * sl[i]; m[i + 1] = (3 * b / h) * sl[i]; }
+  }
+  return pts.slice(1).reduce((d, p, i) => `${d}C${(pts[i][0] + dx[i] / 3).toFixed(1)},${(pts[i][1] + m[i] * dx[i] / 3).toFixed(1)} ${(p[0] - dx[i] / 3).toFixed(1)},${(p[1] - m[i + 1] * dx[i] / 3).toFixed(1)} ${p[0].toFixed(1)},${p[1].toFixed(1)}`, `M${pts[0][0].toFixed(1)},${pts[0][1].toFixed(1)}`);
+};
+
+/** Smooth line chart of a series with a soft gradient fill, stretched to its box. */
 export function AreaChart({ values, label, className, color = "var(--color-ink)" }: { values: number[]; label: string; className?: string; color?: string }) {
-  const max = Math.max(...values, 1), n = Math.max(values.length - 1, 1);
-  const pts = values.map((v, i) => `${(i / n) * 100},${38 - (v / max) * 36}`);
+  const id = useId(), max = Math.max(...values, 1), n = Math.max(values.length - 1, 1);
+  const d = smooth(values.map((v, i) => [(i / n) * 100, 38 - (v / max) * 36]));
   return (
     <svg viewBox="0 0 100 40" preserveAspectRatio="none" role="img" aria-label={label} className={cn("h-40 w-full", className)}>
-      {values.length > 0 && <polygon points={`0,40 ${pts.join(" ")} 100,40`} fill={color} opacity="0.08" />}
-      <polyline points={pts.join(" ")} fill="none" stroke={color} strokeWidth="1.5" vectorEffect="non-scaling-stroke" />
+      <defs><linearGradient id={id} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor={color} stopOpacity={0.22} /><stop offset="1" stopColor={color} stopOpacity={0} /></linearGradient></defs>
+      {values.length > 0 && <path d={`${d}L100,40L0,40Z`} fill={`url(#${id})`} />}
+      <path d={d} fill="none" stroke={color} strokeWidth="2" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
     </svg>
   );
 }
