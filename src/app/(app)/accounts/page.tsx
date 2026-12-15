@@ -1,7 +1,7 @@
 "use client";
 
 import { Bank } from "@phosphor-icons/react";
-import { AccountsTable, CreateForm, type FieldDef } from "@/components/organisms";
+import { AccountsTable, BalanceChart, CreateForm, ImportStatementButton, type FieldDef } from "@/components/organisms";
 import { PageLayout } from "@/components/templates";
 import { api, useAccounts, useWrite } from "@/lib/api";
 import { localToIso } from "@/lib/dates";
@@ -19,7 +19,8 @@ export default function Page() {
   const { data, error, isLoading } = useAccounts();
   const add = useWrite((body: object) => api("/accounts", { method: "POST", body }));
   return (
-    <PageLayout title="Accounts" icon={Bank} error={error}>
+    <PageLayout title="Accounts" icon={Bank} error={error} action={<ImportStatementButton accounts={data ?? []} />}>
+      <BalanceChart />
       <CreateForm
         className="mb-6"
         layout="grid"

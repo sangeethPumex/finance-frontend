@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { Button, Input, Select } from "../atoms";
 import { FormField, InlineError, Modal } from "../molecules";
 import { importStatements, useVendors, useWrite, type Account, type StatementEdit } from "@/lib/api";
+import { bankName } from "@/lib/banks";
 import { inr } from "@/lib/money";
 
 /** The banks whose statement layouts the backend reads. */
@@ -18,21 +19,35 @@ export function ImportStatement({ a }: { a: Account }) {
   return (
     <>
       <Button variant="ghost" icon={UploadSimple} onClick={() => setOpen(true)}>Import statement</Button>
-      {open && <ImportDialog a={a} onClose={() => setOpen(false)} />}
+      {open && <ImportDialog accounts={[a]} onClose={() => setOpen(false)} />}
     </>
   );
 }
 
-function ImportDialog({ a, onClose }: { a: Account; onClose: () => void }) {
+/** The same import from the Accounts page: pick which bank account the statement belongs to inside the dialog. */
+export function ImportStatementButton({ accounts }: { accounts: Account[] }) {
+  const [open, setOpen] = useState(false);
+  const readable = accounts.filter((a) => canImportStatement(a.bank));
+  return (
+    <>
+      <Button icon={UploadSimple} disabled={!readable.length} title={readable.length ? undefined : "No account here is at a bank whose statements can be read"} onClick={() => setOpen(true)}>Import statement</Button>
+      {open && <ImportDialog accounts={readable} onClose={() => setOpen(false)} />}
+    </>
+  );
+}
+
+function ImportDialog({ accounts, onClose }: { accounts: Account[]; onClose: () => void }) {
+  const [id, setId] = useState(accounts[0].id);
+  const a = accounts.find((x) => x.id === id) ?? accounts[0];
   const [files, setFiles] = useState<File[]>([]);
   const [password, setPassword] = useState("");
   // Corrections to the previewed rows, by row id. They are sent only when saving.
   const vendors = useVendors().data ?? [];
   const [edits, setEdits] = useState<Record<string, StatementEdit>>({});
   const change = (id: string, e: StatementEdit) => setEdits((all) => ({ ...all, [id]: { ...all[id], ...e } }));
-  const preview = useMutation({ mutationFn: () => importStatements(a.id, files, password, false) });
+  const preview = useMutation({ mutationFn: () => importStatements(id, files, password, false) });
   const save = useWrite(async () => {
-    const r = await importStatements(a.id, files, password, true, edits);
+    const r = await importStatements(id, files, password, true, edits);
     toast.success(`${r.add.length} transaction${r.add.length === 1 ? "" : "s"} added`);
     onClose();
   });
@@ -46,6 +61,13 @@ function ImportDialog({ a, onClose }: { a: Account; onClose: () => void }) {
   return (
     <Modal title="Import statement" subtitle={a.name} icon={UploadSimple} onClose={onClose} wide>
       <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); preview.mutate(); }}>
+        {accounts.length > 1 && (
+          <FormField label="Bank account" hint="The statement is added to this account only">
+            <Select value={id} disabled={busy} onChange={(e) => { setId(e.target.value); reset(); }}>
+              {accounts.map((x) => <option key={x.id} value={x.id}>{x.name} · {bankName(x.bank)} ····{x.last4}</option>)}
+            </Select>
+          </FormField>
+        )}
         <FormField label="Statements" hint="PDF or text, up to 12 files of 10 MB each">
           <Input type="file" multiple required disabled={busy} accept=".pdf,.txt,application/pdf,text/plain" onChange={(e) => { setFiles([...(e.target.files ?? [])]); reset(); }} />
         </FormField>

@@ -1,5 +1,6 @@
 export * from "./accounts-table";
 export * from "./import-statement";
+export * from "./balance-chart";
 export * from "./transaction-dialog";
 export * from "./dialogs";
 export * from "./card-face";
