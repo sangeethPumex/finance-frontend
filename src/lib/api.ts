@@ -262,7 +262,8 @@ export type DailySnapshot = {
   stocks: { investedPaise: number; valuePaise: number }; mutualFunds: { investedPaise: number; valuePaise: number }; other: { investedPaise: number; valuePaise: number };
   investedPaise: number; investmentsPaise: number; netWorthPaise: number; owedPaise?: number; cardUsedPaise?: number;
   spentPaise: number; spentMonthPaise: number; spendTxns: number; incomePaise: number; cardPaymentsPaise: number;
-  valuation: "market" | "cost"; source: "live" | "backfill"; updatedAt: string;
+  /** market: everything at its price. stocks: stocks at that day's Yahoo close, the rest at cost. cost: all at what was paid. */
+  valuation: "market" | "stocks" | "cost"; source: "live" | "backfill"; updatedAt: string;
 };
 /** Daily snapshots from..to (YYYY-MM-DD), oldest first; the last 30 days when left out. */
 export const useSnapshots = (from?: string, to?: string) =>

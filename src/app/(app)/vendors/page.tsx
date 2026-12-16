@@ -11,7 +11,7 @@ import { usePaging } from "@/lib/paging";
 
 export default function Page() {
   const unmatched = useUnmatched(), [tab, setTab] = useState<"unmatched" | "vendors">();
-  const open = unmatched.data?.clusters.reduce((n, c) => n + c.count, 0) ?? 0, dups = unmatched.data?.duplicates.length ?? 0;
+  const open = (unmatched.data?.clusters ?? []).reduce((n, c) => n + c.count, 0), dups = unmatched.data?.duplicates?.length ?? 0; // both come back null when empty
   // Open on what needs doing; once a tab is picked, stay there.
   const view = tab ?? (open + dups > 0 ? "unmatched" : "vendors");
   return (

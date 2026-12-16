@@ -6,7 +6,7 @@ import { useParams } from "next/navigation";
 import { ArrowDownLeft, ArrowLeft, ArrowUpRight, Bank, ChartLineUp, Info, ListMagnifyingGlass, Repeat, Storefront, Tag, Warning } from "@phosphor-icons/react";
 import { BankLogo, CategoryLabel } from "@/components/atoms";
 import { BarRow, Card, EmptyState, RowSkeleton, StatCard, StatSkeleton, Tabs } from "@/components/molecules";
-import { EditAccount, ImportStatement, TransactionsTable, canImportStatement } from "@/components/organisms";
+import { AccountBalanceChart, EditAccount, ImportStatement, TransactionsTable, canImportStatement } from "@/components/organisms";
 import { PageLayout } from "@/components/templates";
 import { useAccount, useAccountTxns, useAccounts, useCards, useCategories } from "@/lib/api";
 import { bankName } from "@/lib/banks";
@@ -17,22 +17,6 @@ import { isDebit } from "@/lib/txn";
 const day = (iso: string) => new Date(iso).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
 type Filter = "all" | "in" | "out";
 const FILTERS: { value: Filter; label: string }[] = [{ value: "all", label: "All" }, { value: "in", label: "Money in" }, { value: "out", label: "Money out" }];
-
-/** Balance over the last 30 days. The line is stretched between the lowest and highest balance so small moves stay visible. */
-function BalanceLine({ series }: { series: { date: string; paise: number }[] }) {
-  const lo = Math.min(...series.map((p) => p.paise)), hi = Math.max(...series.map((p) => p.paise)), span = Math.max(hi - lo, 1);
-  const pts = series.map((p, i) => `${(i / Math.max(series.length - 1, 1)) * 100},${36 - ((p.paise - lo) / span) * 32}`);
-  const first = series[0], last = series[series.length - 1];
-  return (
-    <div>
-      <svg viewBox="0 0 100 40" preserveAspectRatio="none" role="img" aria-label="Balance over the last 30 days" className="h-36 w-full">
-        <polygon points={`0,40 ${pts.join(" ")} 100,40`} fill="var(--color-ink)" opacity="0.07" />
-        <polyline points={pts.join(" ")} fill="none" stroke="var(--color-ink)" strokeWidth="1.5" vectorEffect="non-scaling-stroke" />
-      </svg>
-      <div className="mt-2 flex justify-between text-[11px] text-muted"><span>{shortDate(first.date)}</span><span className="num">Low {inr(lo)} · High {inr(hi)}</span><span>{shortDate(last.date)}</span></div>
-    </div>
-  );
-}
 
 export default function AccountPage() {
   const { id } = useParams<{ id: string }>();
@@ -64,7 +48,7 @@ export default function AccountPage() {
 
       {a && (
         <div className="mt-4 grid gap-4 lg:grid-cols-[3fr_2fr]">
-          <Card title="Balance, last 30 days" icon={ChartLineUp}><BalanceLine series={a.series} /></Card>
+          <Card title="Balance over time" icon={ChartLineUp}><AccountBalanceChart series={a.series} /></Card>
           <Card title="Top payees · 30 days" icon={Storefront}>
             {a.top_payees.length === 0 ? <EmptyState icon={Storefront}>No spending yet</EmptyState> : (
               <div className="space-y-3.5 text-[13px]">{a.top_payees.map((p) => <BarRow key={p.name} label={`${p.name} · ${p.count}×`} value={inr(p.paise)} ratio={p.paise / topPayee} />)}</div>
