@@ -5,10 +5,11 @@ import { cn } from "@/lib/cn";
 import { type NWPoint, type NWRange, useNetWorth } from "@/lib/api";
 import { inr } from "@/lib/money";
 import { smooth } from "@/components/molecules/charts";
+import { Tabs } from "@/components/molecules/tabs";
 
 type View = "networth" | "assets" | "cash";
 const VIEWS: { value: View; label: string }[] = [{ value: "networth", label: "Net worth" }, { value: "assets", label: "Net worth vs owed" }, { value: "cash", label: "Cash" }];
-const RANGES: NWRange[] = ["1m", "3m", "6m", "1y"];
+const RANGES = (["1m", "3m", "6m", "1y"] as NWRange[]).map((r) => ({ value: r, label: r.toUpperCase() }));
 // Palette is black, red, green, yellow, purple only: net worth black, owed red, cash green, projection purple, today's marker yellow.
 const INK = "#1c1c1b", RED = "#c62828", GREEN = "#1f8a5b", YELLOW = "#d9a406", PURPLE = "#7c3aed";
 const SERIES: Record<View, { label: string; get: (p: NWPoint) => number | undefined; color: string }[]> = {
@@ -21,9 +22,6 @@ const day = (d: string) => new Date(`${d}T00:00:00Z`).getTime();
 const fmt = (d: string) => new Date(`${d}T00:00:00Z`).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "2-digit", timeZone: "UTC" });
 // 1 lakh = 1e5 rupees = 1e7 paise; 1 crore = 1e9 paise.
 const lakh = (paise: number) => Math.abs(paise) >= 1e9 ? `₹${(paise / 1e9).toFixed(2)}Cr` : `₹${(paise / 1e7).toFixed(2)}L`;
-const Link = ({ on, children, ...p }: { on: boolean } & React.ButtonHTMLAttributes<HTMLButtonElement>) => (
-  <button type="button" {...p} className={cn("text-[12px] transition-colors", on ? "font-medium text-ink underline underline-offset-4" : "text-muted hover:text-sub")}>{children}</button>
-);
 
 /** Draws what the backend's net-worth endpoint returns: recorded history, solid; one projection scenario, dashed. */
 export function NetWorthChart() {
@@ -63,13 +61,13 @@ export function NetWorthChart() {
           <h3 className="text-[15px] font-semibold tracking-tight">Where your net worth is heading</h3>
           <p className="mt-0.5 text-[12px] text-muted">Recorded history (daily once snapshots begin), then a {d.scenarios[scn]?.name.toLowerCase()} projection · {lakh(cur.netWorthPaise)} today</p>
         </div>
-        <div className="flex flex-col gap-1.5 sm:items-end">
-          <div className="flex flex-wrap gap-x-4 gap-y-1">{VIEWS.map((v) => <Link key={v.value} on={view === v.value} onClick={() => setView(v.value)}>{v.label}</Link>)}</div>
-          <div className="flex gap-4">{RANGES.map((r) => <Link key={r} on={range === r} onClick={() => setRange(r)}>{r.toUpperCase()}</Link>)}</div>
+        <div className="flex flex-col gap-2 sm:items-end">
+          <Tabs value={view} onChange={setView} items={VIEWS} />
+          <Tabs value={range} onChange={setRange} items={RANGES} />
         </div>
       </div>
 
-      <div ref={box} className="glass-plot mt-4 overflow-hidden">
+      <div ref={box} className="relative mt-4 overflow-hidden rounded-[14px] border border-line bg-white">
       <svg viewBox={`0 0 ${W} ${H}`} width={W} height={H} className="block touch-pan-y" role="img" aria-label="Net worth over time, with a dashed projection"
         onPointerLeave={() => setHover(undefined)}
         onPointerMove={(e) => {
@@ -80,20 +78,31 @@ export function NetWorthChart() {
           const e = end(s.get);
           return (
             <g key={s.label} fill="none" strokeWidth={2}>
-              <defs><linearGradient id={`nw-${s.label}`} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor={s.color} stopOpacity={0.18} /><stop offset="1" stopColor={s.color} stopOpacity={0} /></linearGradient></defs>
-              <path d={`${path(hist, s.get)}L${x(day(cur.date))},${H - PAD.b}L${x(day(hist[0].date))},${H - PAD.b}Z`} stroke="none" fill={`url(#nw-${s.label})`} />
-              <path d={path(hist, s.get)} stroke={s.color} strokeLinecap="round" />
+              <path d={path(hist, s.get)} stroke={s.color} strokeLinecap="round" strokeLinejoin="round" />
               <path d={path([cur, ...proj], s.get)} stroke={PURPLE} strokeWidth={1.75} strokeDasharray="2 5" strokeLinecap="round" />
-              {hist.map((p, i) => s.get(p) !== undefined && <circle key={p.date} cx={x(day(p.date))} cy={y(s.get(p)!)} r={i === hist.length - 1 ? 4 : 2} stroke="none" fill={i === hist.length - 1 ? YELLOW : s.color} />)}
+              {s.get(cur) !== undefined && <circle cx={x(day(cur.date))} cy={y(s.get(cur)!)} r={4} stroke="none" fill={YELLOW} />}
               {e && <text x={e.x + 8} y={e.y + 4} stroke="none" fill={PURPLE} className="text-[11px] font-medium">{lakh(e.v)}</text>}
             </g>
           );
         })}
+        {hover !== undefined && <line x1={x(day(all[hover].date))} x2={x(day(all[hover].date))} y1={PAD.t - 8} y2={H - PAD.b} stroke={INK} strokeOpacity={0.25} strokeDasharray="3 3" />}
         {hover !== undefined && series.map((s) => s.get(all[hover]) !== undefined && <circle key={s.label} cx={x(day(all[hover].date))} cy={y(s.get(all[hover])!)} r={5} fill="none" strokeWidth={1.5} stroke={projected ? PURPLE : s.color} />)}
         <text x={PAD.l} y={H - 4} className="fill-muted text-[11px]">{fmt(hist[0].date)}</text>
         <text x={x(day(cur.date))} y={H - 4} textAnchor="middle" className="fill-muted text-[11px]">today</text>
         <text x={W - PAD.r} y={H - 4} textAnchor="end" className="fill-muted text-[11px]">{fmt(all[all.length - 1].date)}</text>
       </svg>
+      {hover !== undefined && (() => {
+        const hx = x(day(all[hover].date)), left = hx > W / 2;
+        return (
+          <div role="status" className="pointer-events-none absolute top-2 rounded-lg border border-white/60 bg-white/60 px-3 py-2 text-[12px] shadow-[0_4px_16px_rgba(0,0,0,.08)] backdrop-blur-md"
+            style={left ? { right: W - hx + 10 } : { left: hx + 10 }}>
+            <div className="mb-1 text-[11px] text-muted">{fmt(all[hover].date)}{projected && " · projected"}</div>
+            {series.map((s) => { const v = s.get(all[hover]); return v !== undefined && (
+              <div key={s.label} className="flex items-center gap-1.5 whitespace-nowrap"><span className="size-2 rounded-full" style={{ background: projected ? PURPLE : s.color }} /><span className="text-sub">{s.label}</span><span className="ml-auto pl-3 font-semibold text-ink tabular-nums">{inr(v)}</span></div>
+            ); })}
+          </div>
+        );
+      })()}
       </div>
 
       <p className="mt-1 flex flex-wrap gap-x-4 text-[12px] text-sub">

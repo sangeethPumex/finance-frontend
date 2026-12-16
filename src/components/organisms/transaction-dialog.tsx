@@ -1,9 +1,10 @@
 "use client";
 
 import { useState } from "react";
-import { ArrowsLeftRight, Bank, CalendarBlank, CreditCard, CurrencyInr, HandCoins, Hash, Note, PencilSimple, Plus, Storefront, Tag } from "@phosphor-icons/react";
+import { ArrowsLeftRight, Bank, CalendarBlank, CreditCard, CurrencyInr, HandCoins, Hash, MapPin, Note, PencilSimple, Plus, Storefront, Tag } from "@phosphor-icons/react";
 import { api, type Txn, useAccounts, useAct, useCards, useCategories, useVendors } from "@/lib/api";
 import { isoToLocal, localToIso } from "@/lib/dates";
+import { parseLocation } from "@/lib/location";
 import { inr, rupeesToPaise } from "@/lib/money";
 import { Button, Input, Select } from "../atoms";
 import { DatePicker, FormField, Modal } from "../molecules";
@@ -34,6 +35,7 @@ export function TransactionDialog({ txn, onClose }: { txn?: Txn; onClose: () => 
     when: txn ? isoToLocal(txn.received_at ?? txn.occurred_at) : nowLocal(),
     source: txn?.account_id ? `a:${txn.account_id}` : txn?.card_id ? `c:${txn.card_id}` : "", // "a:<id>" | "c:<id>" | ""
     vendor: txn ? (txn.vendor_id && vendors.find((v) => v.id === txn.vendor_id)?.name) || txn.raw_vendor || txn.upi_id || "" : "",
+    place: txn?.lat != null && txn.lng != null ? `${txn.lat}, ${txn.lng}` : "",
   }));
   const [type, setType] = useState<Type>(TYPES.some((t) => t.value === txn?.type) ? (txn!.type as Type) : "expense");
   const [direction, setDirection] = useState<"debit" | "credit">(txn?.direction ?? "debit");
@@ -44,6 +46,7 @@ export function TransactionDialog({ txn, onClose }: { txn?: Txn; onClose: () => 
   const [category, setCategory] = useState("");
   const [ref, setRef] = useState(txn?.ref ?? "");
   const [note, setNote] = useState(txn?.note ?? "");
+  const [place, setPlace] = useState(start.place);
   const [payCard, setPayCard] = useState("");
   const [owedFrom, setOwedFrom] = useState("");
   const [owed, setOwed] = useState("");
@@ -56,8 +59,9 @@ export function TransactionDialog({ txn, onClose }: { txn?: Txn; onClose: () => 
   const pays = type === "card_bill_payment" && dir === "debit";
   const canOwe = !txn && dir === "debit" && type !== "transfer" && !pays;
   const tooLow = paise !== null && paise < owedBack;
+  const spot = parseLocation(place), badPlace = place.trim() !== "" && !spot;
   const bad = paise === null || paise <= 0 || tooLow || when === "" || owedPaise === null || (owedPaise > 0 && (owedFrom.trim() === "" || owedPaise > paise));
-  const ok = !bad && (!pays || !fromCard);
+  const ok = !bad && !badPlace && (!pays || !fromCard);
 
   const submit = () => {
     if (!ok || paise === null) return;
@@ -70,6 +74,7 @@ export function TransactionDialog({ txn, onClose }: { txn?: Txn; onClose: () => 
         ...(when !== start.when && { occurred_at: localToIso(when) }),
         ...(source !== start.source && { source: ids }),
         ...(vendor.trim() !== start.vendor && { vendor: vendor.trim() }),
+        ...(place.trim() !== start.place && { location: spot ?? { lat: null, lng: null } }),
       } } }), { ok: "Transaction updated", ...finish });
       return;
     }
@@ -119,6 +124,11 @@ export function TransactionDialog({ txn, onClose }: { txn?: Txn; onClose: () => 
           )}
           <FormField label="Reference" icon={Hash} hint="Optional, such as a UPI ref"><Input value={ref} maxLength={60} onChange={(e) => setRef(e.target.value)} /></FormField>
           <FormField label="Note" icon={Note} hint="Optional"><Input value={note} maxLength={300} onChange={(e) => setNote(e.target.value)} /></FormField>
+          {txn && (
+            <FormField label="Location" icon={MapPin} className="col-span-2" hint="Latitude, longitude or a Google Maps link. Empty removes it from the map." error={badPlace ? "No coordinates found. Short maps.app.goo.gl links: open them and copy the full link." : undefined}>
+              <Input value={place} maxLength={2000} onChange={(e) => setPlace(e.target.value)} placeholder="12.9716, 77.5946" />
+            </FormField>
+          )}
         </div>
 
         {canOwe && (
