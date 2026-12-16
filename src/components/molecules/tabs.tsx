@@ -1,9 +1,9 @@
 import { cn } from "@/lib/cn";
 
 /** Segmented control: 2 to 4 views of the same data. */
-export function Tabs<T extends string>({ value, onChange, items }: { value: T; onChange: (v: T) => void; items: { value: T; label: string }[] }) {
+export function Tabs<T extends string>({ value, onChange, items, className }: { value: T; onChange: (v: T) => void; items: { value: T; label: string }[]; className?: string }) {
   return (
-    <div role="tablist" className="inline-flex max-w-full gap-0.5 overflow-x-auto rounded-lg border border-line bg-tint p-[3px]">
+    <div role="tablist" className={cn("inline-flex max-w-full gap-0.5 overflow-x-auto rounded-lg border border-line bg-tint p-[3px]", className)}>
       {items.map((i) => (
         <button
           key={i.value}
