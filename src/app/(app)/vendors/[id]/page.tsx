@@ -5,9 +5,9 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { ArrowLeft, CalendarBlank, CurrencyInr, MapPin, Receipt, Storefront, TrendDown, TrendUp } from "@phosphor-icons/react";
 import { Card, EmptyState, RowSkeleton, StatCard, StatSkeleton } from "@/components/molecules";
-import { TransactionDetail, TransactionsTable } from "@/components/organisms";
+import { TransactionDetail, TransactionsTable, VendorProfileDialog } from "@/components/organisms";
 import { PageLayout } from "@/components/templates";
-import { type Txn, useAccounts, useCards, useCategories, useTransactions, useVendors } from "@/lib/api";
+import { type Txn, useAccounts, useCards, useCategories, useTransactions, useVendors, vendorPhotoUrl } from "@/lib/api";
 import { inr } from "@/lib/money";
 import { isSpend, mapsUrl } from "@/lib/txn";
 import { vendorStats } from "@/lib/vendor-stats";
@@ -32,6 +32,16 @@ export default function VendorPage() {
   return (
     <PageLayout title={vendor?.name ?? "Merchant"} icon={Storefront} description={category} error={q.error}>
       <Link href="/vendors" className="-mt-4 mb-5 inline-flex items-center gap-1.5 text-[12px] font-medium text-muted hover:text-ink"><ArrowLeft size={13} weight="bold" />All vendors</Link>
+
+      {vendor && (
+        <div className="mb-6 flex flex-wrap items-start gap-5">
+          {vendor.has_photo && <img src={vendorPhotoUrl(vendor.id)} alt={vendor.name} className="max-h-48 max-w-full border border-line object-cover sm:max-w-xs" />}
+          <div className="min-w-0 flex-1 basis-64">
+            <p className="whitespace-pre-line text-[13px] text-ink">{vendor.description || <span className="text-muted">No description yet.</span>}</p>
+            <div className="mt-3"><VendorProfileDialog vendor={vendor} /></div>
+          </div>
+        </div>
+      )}
 
       {q.isLoading ? <div className="grid grid-cols-2 gap-4 xl:grid-cols-4">{[0, 1, 2, 3].map((i) => <StatSkeleton key={i} />)}</div> : !st ? (
         <EmptyState icon={Storefront}>No spending recorded with this merchant yet</EmptyState>
@@ -59,7 +69,7 @@ export default function VendorPage() {
           <Card title="Where">
             {vendor?.lat != null && vendor.lng != null
               ? <a href={mapsUrl(vendor.lat, vendor.lng)} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 text-[13px] font-medium text-info hover:underline"><MapPin size={16} weight="fill" />Open in Google Maps</a>
-              : <p className="text-[13px] text-muted">No fixed location. Add one from the Edit button on the vendors list and its payments show on the map.</p>}
+              : <p className="text-[13px] text-muted">No fixed location. Add one with Edit details above and its payments show on the map.</p>}
           </Card>
         </div>
       </>}

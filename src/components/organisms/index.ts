@@ -26,6 +26,7 @@ export * from "./split-dialog";
 export * from "./merge-vendor-dialog";
 export * from "./insights-panels";
 export * from "./vendors-table";
+export * from "./vendor-profile-dialog";
 export * from "./unmatched-payees";
 export * from "./emi-card";
 export * from "./payoff-planner";

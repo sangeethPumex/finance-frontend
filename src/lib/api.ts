@@ -41,7 +41,9 @@ export type Statement = {
 };
 export type CardInput = { name: string; kind: CardKind; bank?: string; last4?: string; network?: CardNetwork | ""; limit_paise?: number; billing_day?: number; due_day?: number; apr?: number; outstanding_paise?: number; shared_with?: string };
 export type Category = { id: string; name: string; icon?: string };
-export type Vendor = { id: string; name: string; category_id?: string; aliases: string[]; lat?: number; lng?: number };
+export type Vendor = { id: string; name: string; category_id?: string; aliases: string[]; lat?: number; lng?: number; description?: string; has_photo?: boolean };
+/** Where a vendor's photo is served from; v changes with each save so the browser does not keep a stale one. */
+export const vendorPhotoUrl = (id: string, v?: string) => `/api/vendors/${id}/photo${v ? `?v=${encodeURIComponent(v)}` : ""}`;
 export type Txn = {
   id: string; type: string; amount_paise: number; occurred_at: string; received_at?: string; direction?: "debit" | "credit";
   bank?: string; account_last4?: string; account_id?: string; card_id?: string;
