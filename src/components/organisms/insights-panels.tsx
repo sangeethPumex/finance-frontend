@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { ChartLineUp, Repeat, Scales, Storefront, TrendUp, Warning } from "@phosphor-icons/react";
 import type { Anomaly, Inflation, Mover, Pace, Patterns, Recurring, TopVendor } from "@/lib/api";
 import { shortDate } from "@/lib/dates";
@@ -31,6 +32,7 @@ export function AnomalyList({ items }: { items: Anomaly[] }) {
 }
 
 export function RecurringList({ items, monthlyPaise, tracked }: { items: Recurring[]; monthlyPaise: number; tracked?: (name: string) => boolean }) {
+  const untracked = tracked ? items.filter((r) => r.status === "active" && !tracked(r.name)).length : 0;
   return (
     <Card title="Recurring charges" icon={Repeat} action={monthlyPaise > 0 ? <span className="num text-[13px] font-semibold">{inr(monthlyPaise)} / month</span> : undefined}>
       {items.length === 0 ? <EmptyState icon={Repeat}>No repeating charges found yet. They show up after three similar payments</EmptyState> : (
@@ -47,6 +49,7 @@ export function RecurringList({ items, monthlyPaise, tracked }: { items: Recurri
           ))}
         </RowList>
       )}
+      {untracked > 0 && <p className="mt-3 text-[12px] text-muted">{untracked} detected charge{untracked === 1 ? " isn't" : "s aren't"} in Mandates. <Link href="/mandates" className="underline underline-offset-2">Review</Link></p>}
     </Card>
   );
 }
@@ -76,11 +79,6 @@ export function PaceCard({ pace }: { pace: Pace }) {
   const { month_paise: now, prev_span_paise: prev } = pace;
   return (
     <Card title="This month's pace" icon={ChartLineUp}>
-      <p className="mb-4 text-[14px] leading-relaxed">
-        By day {pace.day} last month you had spent <b className="num">{inr(prev)}</b>. This month you have spent <b className="num">{inr(now)}</b>
-        {now === prev ? ", exactly the same." : <>, which is <b className={`num ${now > prev ? "text-down" : "text-up"}`}>{inr(Math.abs(now - prev))} {now > prev ? "more" : "less"}</b>.</>}
-        {pace.prev_month_paise > 0 && <> At this rate the month ends around <b className="num">{inr(pace.projected_paise)}</b>, {pace.projected_paise > pace.prev_month_paise ? "above" : "below"} last month&apos;s {inr(pace.prev_month_paise)}.</>}
-      </p>
       <div className="grid grid-cols-3 gap-4">
         <div><div className="text-[12px] text-muted">Spent so far</div><div className="num mt-1 text-[22px] font-semibold leading-none">{inr(now)}</div>
           <div className={`mt-1.5 text-[11px] ${now > prev ? "text-down" : "text-up"}`}>{prev > 0 || now > 0 ? delta(now, prev) : ""}</div></div>
@@ -115,24 +113,24 @@ export function MoversCard({ items }: { items: Mover[] }) {
 
 const pct = (x: number) => `${x >= 0 ? "+" : "-"}${Math.abs(Math.round(x * 100))}%`;
 
-/** Each category against the same three months a year ago: the rupee change split into prices (the assumed inflation) and how much you bought. */
+/** Each category's last three months against the three before: the rupee change split into prices (the assumed inflation) and how much you bought. */
 export function InflationCard({ data }: { data: Inflation }) {
   const price = data.pct / 100;
   return (
     <Card title="Inflation-adjusted spending" icon={Scales}>
-      {data.movers.length === 0 ? <EmptyState icon={Scales}>Needs spending from a year ago to compare against</EmptyState> : (
+      {data.movers.length === 0 ? <EmptyState icon={Scales}>Needs spending from three to six months ago to compare against</EmptyState> : (
         <>
           <RowList>
             {data.movers.map((m) => {
               const nominal = m.paise / m.prev_paise - 1, volume = (1 + nominal) / (1 + price) - 1;
               return (
                 <ListRow key={m.name} title={m.name}
-                  subtitle={`${inr(m.prev_paise)} → ${inr(m.paise)} · ${pct(nominal)} in rupees, prices ${pct(price)}`}
+                  subtitle={`${inr(m.prev_paise)} → ${inr(m.paise)} · ${pct(nominal)} in rupees, prices +${data.pct.toFixed(1)}%`}
                   trailing={Math.abs(volume) < 0.03 ? <Badge variant="neutral">Just prices</Badge> : <Badge variant={volume > 0 ? "warn" : "good"}>{volume > 0 ? `Bought ${pct(volume).slice(1)} more` : `Bought ${pct(volume).slice(1)} less`}</Badge>} />
               );
             })}
           </RowList>
-          <p className="mt-3 text-[11px] text-muted">Last 3 full months against the same months a year ago. Prices are assumed to have risen {data.pct}% (set INFLATION_PCT on the backend).</p>
+          <p className="mt-3 text-[11px] text-muted">Last 3 full months against the 3 before. Prices are assumed to have risen {data.pct.toFixed(1)}% in between ({data.yearly_pct}% a year; set INFLATION_PCT on the backend).</p>
         </>
       )}
     </Card>
