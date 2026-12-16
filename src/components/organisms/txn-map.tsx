@@ -10,9 +10,10 @@ import "react-leaflet-cluster/dist/assets/MarkerCluster.Default.css";
 import iconUrl from "leaflet/dist/images/marker-icon.png";
 import iconRetinaUrl from "leaflet/dist/images/marker-icon-2x.png";
 import shadowUrl from "leaflet/dist/images/marker-shadow.png";
-import { Circle, MapContainer, Marker, Popup, TileLayer, useMap } from "react-leaflet";
+import { Circle, CircleMarker, MapContainer, Marker, Popup, TileLayer, useMap } from "react-leaflet";
 import MarkerClusterGroup from "react-leaflet-cluster";
 import type { Txn } from "@/lib/api";
+import type { Place } from "@/lib/places";
 import { shortDateTime } from "@/lib/dates";
 import { inr } from "@/lib/money";
 import { signed } from "@/lib/txn";
@@ -56,6 +57,23 @@ export function TxnMap({ lat, lng, accuracyM }: { lat: number; lng: number; accu
       <TileLayer url={TILES} attribution={ATTRIBUTION} maxZoom={19} />
       {hasCircle && <Circle center={[lat, lng]} radius={accuracyM} pathOptions={{ color: "#3b6fd4", weight: 1, fillOpacity: 0.12 }} />}
       <Marker position={[lat, lng]} icon={PIN} />
+      <KeepSized />
+    </MapContainer>
+  );
+}
+
+/** Where the money goes: a translucent red disc per place, sized by what was spent there. Overlapping discs deepen, which reads as heat. */
+export function SpendMap({ places, popup }: { places: Place[]; popup: (p: Place) => React.ReactNode }) {
+  const points = places.map((p) => [p.lat, p.lng] as [number, number]), max = Math.max(...places.map((p) => p.paise), 1);
+  return (
+    <MapContainer center={points[0]} zoom={12} className={BOX}>
+      <TileLayer url={TILES} attribution={ATTRIBUTION} maxZoom={19} />
+      {places.map((p) => (
+        <CircleMarker key={`${p.lat},${p.lng}`} center={[p.lat, p.lng]} radius={8 + 30 * Math.sqrt(p.paise / max)} pathOptions={{ stroke: false, fillColor: "#c62828", fillOpacity: 0.3 }}>
+          <Popup>{popup(p)}</Popup>
+        </CircleMarker>
+      ))}
+      <FitAll points={points} />
       <KeepSized />
     </MapContainer>
   );

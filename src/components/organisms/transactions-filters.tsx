@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { BookmarkSimple, MagnifyingGlass, X } from "@phosphor-icons/react";
 import { api, useAct, useViews, type Account, type Card, type Category, type TxnFilter } from "@/lib/api";
 import { Button, Input, Select } from "../atoms";
@@ -24,6 +24,13 @@ export function TransactionsFilters({ value, onChange, accounts, cards = [], cat
     return () => clearTimeout(t);
   }, [text, value, onChange]);
 
+  // The last 12 months, newest first, as one pick that sets both dates.
+  const months = useMemo(() => Array.from({ length: 12 }, (_, i) => {
+    const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() - i);
+    const y = d.getFullYear(), m = d.getMonth() + 1, p = `${y}-${String(m).padStart(2, "0")}`;
+    return { value: p, label: d.toLocaleDateString("en-IN", { month: "short", year: "numeric" }), from: `${p}-01`, to: `${p}-${new Date(y, m, 0).getDate()}` };
+  }), []);
+  const month = months.find((m) => m.from === value.from && m.to === value.to)?.value ?? "";
   const set = (k: keyof TxnFilter) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => onChange({ ...value, [k]: e.target.value });
   const active = Object.values(value).some(Boolean);
   const save = async () => {
@@ -42,6 +49,9 @@ export function TransactionsFilters({ value, onChange, accounts, cards = [], cat
         </div>
         <Select aria-label="Show" value={value.status ?? ""} onChange={set("status")}><option value="">All transactions</option><option value="attention">New or uncategorised</option><option value="review">New (needs review)</option><option value="uncategorised">Uncategorised</option></Select>
         <Select aria-label="Category" value={value.category_id ?? ""} onChange={set("category_id")}><option value="">All categories</option>{categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</Select>
+        <Select aria-label="Month" value={month} onChange={(e) => { const m = months.find((x) => x.value === e.target.value); onChange({ ...value, from: m?.from ?? "", to: m?.to ?? "" }); }}>
+          <option value="">{value.from || value.to ? "Custom dates" : "Any month"}</option>{months.map((m) => <option key={m.value} value={m.value}>{m.label}</option>)}
+        </Select>
         <Select aria-label="Account or card" value={value.account_id ? `a:${value.account_id}` : value.card_id ? `c:${value.card_id}` : ""}
           onChange={(e) => { const [k, id] = [e.target.value[0], e.target.value.slice(2)]; onChange({ ...value, account_id: k === "a" ? id : undefined, card_id: k === "c" ? id : undefined }); }}>
           <option value="">All accounts and cards</option>
