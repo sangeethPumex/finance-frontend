@@ -479,6 +479,9 @@ export async function importCardStatement(cardId: string, file: File, password: 
   if (!res.ok || !json) throw new Error(json?.error ?? `Upload failed (${res.status})`);
   return json as CardStatementReport;
 }
+/** One saved statement of one card, for the bill chart. */
+export type BillPoint = { card_id: string; date: string; total_due_paise: number; spends_paise: number; charges_paise: number };
+export const useCardBills = () => useQuery({ queryKey: ["cards", "bills"], queryFn: () => api<BillPoint[]>("/cards/bills") });
 
 // ---- Statement import: money here is paise ----
 export type StatementRow = { id: string; date: string; name: string; narration: string; type: string; direction: "debit" | "credit"; paise: number; known_vendor: boolean; vendor_id?: string; exists: boolean };

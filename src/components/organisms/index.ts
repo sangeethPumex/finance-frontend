@@ -8,6 +8,7 @@ export * from "./transactions-map";
 export * from "./dialogs";
 export * from "./card-face";
 export * from "./card-form";
+export * from "./card-bills-chart";
 export * from "./card-statement-dialog";
 export * from "./card-tile";
 export * from "./categories-table";

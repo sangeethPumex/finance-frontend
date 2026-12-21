@@ -5,9 +5,9 @@ import { useSearchParams } from "next/navigation";
 import { CalendarCheck, CreditCard, Gauge, Plus, UploadSimple, Wallet } from "@phosphor-icons/react";
 import { Button } from "@/components/atoms";
 import { EmptyState, RowSkeleton, StatCard, StatSkeleton } from "@/components/molecules";
-import { CardAdviceCard, CardForm, CardStatementDialog, CardTile, dueStatus } from "@/components/organisms";
+import { CardAdviceCard, CardBillsChart, CardForm, CardStatementDialog, CardTile, dueStatus } from "@/components/organisms";
 import { PageLayout } from "@/components/templates";
-import { api, type Card, type CardInput, useAct, useCards, useCopilot } from "@/lib/api";
+import { api, type Card, type CardInput, useAct, useCardBills, useCards, useCopilot } from "@/lib/api";
 import { cn } from "@/lib/cn";
 import { shortDate } from "@/lib/dates";
 import { inr } from "@/lib/money";
@@ -15,6 +15,7 @@ import { inr } from "@/lib/money";
 function Cards() {
   const open = useSearchParams().get("card"); // from a transaction's card link: open that card's details
   const q = useCards();
+  const bills = useCardBills().data ?? [];
   const advice = useCopilot().data?.cardAdvice ?? [];
   const act = useAct();
   const [saving, setSaving] = useState(false);
@@ -52,6 +53,8 @@ function Cards() {
             sub={next ? `${next.card.name}, ${next.st.status === "overdue" ? "overdue" : `by ${shortDate(next.st.due_date)}`}` : "No statement is waiting to be paid"} />
         </>}
       </div>
+
+      <CardBillsChart bills={bills} cards={cards} />
 
       {dues.length > 0 && (
         <section className="mt-6 border border-line bg-surface">
