@@ -26,18 +26,23 @@ export type Card = {
   shared_with?: string; shared_with_name?: string; shared_cards: string[]; group_used_paise?: number;
   cycle_start: string; cycle_spent_paise: number; cycle_txns: number;
   linked_emis: LinkedEmi[]; linked_monthly_paise: number; linked_left_paise: number;
-  used_paise: number; available_paise?: number; utilisation?: number; days_to_billing?: number; days_to_due?: number;
+  used_paise: number; used_source: "statement" | "manual" | "estimate"; available_paise?: number; utilisation?: number; days_to_billing?: number; days_to_due?: number;
   apr?: number; statement?: Statement;
   /** Bill payments linked from transactions: how many, and the latest. */
   payments: number; last_payment_at?: string; last_payment_paise?: number;
 };
-/** The last closed bill and what is still owed on it (estimated from transactions). */
+/** The last closed bill and what is still owed on it. imported: the lender's own figures from an uploaded statement, otherwise estimated from transactions. */
 export type Statement = {
   from: string; to: string; billed_paise: number; paid_paise: number; unpaid_paise: number; min_due_paise: number;
   due_date: string; days_to_due: number; overdue: boolean; remind: boolean; apr: number;
   /** no_due: nothing billed. partial: some paid. overdue: unpaid past the due date. */
   status: "no_due" | "paid" | "partial" | "unpaid" | "overdue";
   interest_if_min_paise: number; interest_if_skipped_paise: number;
+  imported?: boolean;
+  /** A month has passed since the statement date: a newer one should exist, upload it. */
+  stale?: boolean;
+  /** The lender's own arithmetic: opening + spends + charges - credits = the statement amount. */
+  breakdown?: { opening_paise: number; spends_paise: number; charges_paise: number; credits_paise: number };
 };
 export type CardInput = { name: string; kind: CardKind; bank?: string; last4?: string; network?: CardNetwork | ""; limit_paise?: number; billing_day?: number; due_day?: number; apr?: number; outstanding_paise?: number; shared_with?: string };
 export type Category = { id: string; name: string; icon?: string };
@@ -453,6 +458,26 @@ export const vehicleFileUrl = (id: string, file: string, v?: string) => `/api/ve
 export async function uploadVehicleFile(id: string, kind: DocKind | "photo", file: File) {
   const res = await fetch(`/api/vehicles/${id}/files?kind=${kind}&name=${encodeURIComponent(file.name)}`, { method: "POST", headers: { "Content-Type": file.type }, body: file });
   if (!res.ok) throw new Error(((await res.json().catch(() => null)) as { error?: string } | null)?.error ?? `Upload failed (${res.status})`);
+}
+
+// ---- Credit card statement upload: money here is paise ----
+export type CardStatementReport = {
+  applied: boolean; already_there: number;
+  statement: { last4: string; statement_date: string; due_date: string; total_due_paise: number; min_due_paise: number; limit_paise: number; opening_paise: number; spends_paise: number; charges_paise: number; credits_paise: number };
+  add: { date: string; vendor: string; kind: "spend" | "refund" | "payment"; paise: number; unknown_vendor?: boolean }[];
+  /** Why the rows were not added; the bill itself is still saved. */
+  rows_error?: string;
+};
+/** Without apply the backend only reports what the statement holds and what it would add. */
+export async function importCardStatement(cardId: string, file: File, password: string, apply: boolean) {
+  const body = new FormData();
+  body.set("file", file);
+  body.set("password", password);
+  body.set("apply", String(apply));
+  const res = await fetch(`/api/cards/${cardId}/statement`, { method: "POST", body });
+  const json = (await res.json().catch(() => null)) as (CardStatementReport & { error?: string }) | null;
+  if (!res.ok || !json) throw new Error(json?.error ?? `Upload failed (${res.status})`);
+  return json as CardStatementReport;
 }
 
 // ---- Statement import: money here is paise ----

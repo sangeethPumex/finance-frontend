@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { ArrowSquareOut, CaretDown, CreditCard, HandCoins, LinkSimple, PencilSimple, Plus, Receipt, Trash, Wallet } from "@phosphor-icons/react";
+import { ArrowSquareOut, CaretDown, CreditCard, HandCoins, LinkSimple, PencilSimple, Plus, Receipt, Trash, UploadSimple, Wallet, Warning } from "@phosphor-icons/react";
 import { api, useAct, useCardActivity, useCardPayments, useAccounts, type Card } from "@/lib/api";
 import { cn } from "@/lib/cn";
 import { shortDate } from "@/lib/dates";
@@ -10,6 +10,7 @@ import { inr } from "@/lib/money";
 import { Button } from "../atoms";
 import { Meter, Modal, SectionTitle, Tabs } from "../molecules";
 import { CardFace } from "./card-face";
+import { CardStatementDialog } from "./card-statement-dialog";
 import { RecordPaymentDialog } from "./record-payment-dialog";
 
 const rs = (n: number) => inr(Math.round(n * 100));
@@ -65,9 +66,10 @@ export function CardTile({ card: c, onEdit, defaultOpen = false }: { card: Card;
             </div>
           )}
           <div className="mt-3 grid grid-cols-2 gap-4 border-t border-line-soft pt-3">
-            <Figure label="Next payment" value={st ? (ds?.open ? inr(st.unpaid_paise) : inr(0)) : "–"} sub={st ? (ds?.open ? `due ${shortDate(st.due_date)}` : "Already paid") : "Set billing and due dates"} />
-            <Figure label="Next statement" value={next ? shortDate(next) : "–"} sub={next ? inDays(c.days_to_billing!) : undefined} />
+            <Figure label="Latest bill" value={st ? inr(st.billed_paise) : "–"} sub={st ? `generated ${shortDate(st.to)}${st.imported ? "" : " · estimated"}` : "Upload a statement"} />
+            <Figure label="Left to pay" value={st ? inr(ds?.open ? st.unpaid_paise : 0) : "–"} cls={st && ds?.open ? "text-warn" : undefined} sub={st ? (ds?.open ? `due ${shortDate(st.due_date)}${st.min_due_paise > 0 ? ` · min ${inr(st.min_due_paise)}` : ""}` : "Paid in full") : next ? `next statement ${shortDate(next)}` : "Set billing and due dates"} />
           </div>
+          {st?.stale && <p className="mt-2.5 flex items-center gap-1.5 text-[12px] text-warn"><Warning size={13} weight="bold" />A newer statement should be out. Upload it for the exact bill.</p>}
         </div>
       </button>
       {open && <CardDetail card={c} onEdit={() => { setOpen(false); onEdit(); }} onClose={() => setOpen(false)} />}
@@ -156,6 +158,7 @@ function CardDetail({ card: c, onEdit, onClose }: { card: Card; onEdit: () => vo
   const act = useAct();
   const [tab, setTab] = useState<Tab>("overview");
   const [paying, setPaying] = useState(false);
+  const [uploading, setUploading] = useState(false);
   const pays = useCardPayments(c.id), activity = useCardActivity(c.id), accounts = useAccounts().data ?? [];
   const st = c.statement, ds = dueStatus(c), hasLimit = !!c.limit_paise, shared = c.shared_cards.length > 0;
   const Icon = c.kind === "paylater" ? HandCoins : CreditCard;
@@ -171,7 +174,7 @@ function CardDetail({ card: c, onEdit, onClose }: { card: Card; onEdit: () => vo
         <CardFace card={c} height={150} />
         <div>
           <div className="grid grid-cols-2 gap-4">
-            <div><div className="text-[12px] text-muted">Current outstanding</div><div className="num mt-1 text-[28px] font-semibold leading-none">{inr(c.used_paise)}</div><div className="mt-1.5 text-[11px] text-muted">{c.outstanding_paise !== undefined ? "As you entered it" : "Estimated from your transactions"}</div></div>
+            <div><div className="text-[12px] text-muted">Current outstanding</div><div className="num mt-1 text-[28px] font-semibold leading-none">{inr(c.used_paise)}</div><div className="mt-1.5 text-[11px] text-muted">{c.used_source === "statement" && st ? `Statement of ${shortDate(st.to)}, plus activity since` : c.used_source === "manual" ? "As you entered it" : "Estimated from your transactions"}</div></div>
             {hasLimit && <div><div className="text-[12px] text-muted">Available limit</div><div className="num mt-1 text-[28px] font-semibold leading-none text-up">{inr(c.available_paise ?? 0)}</div></div>}
           </div>
           {hasLimit && (
@@ -186,19 +189,31 @@ function CardDetail({ card: c, onEdit, onClose }: { card: Card; onEdit: () => vo
 
       <section className="mt-6 border border-line p-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div><div className="text-[12px] text-muted">Payment status</div><div className={cn("mt-0.5 text-[16px] font-semibold", ds?.cls)}>{ds ? (ds.open ? ds.label : ds.label === "Paid" ? "Paid, nothing due" : ds.label) : "Not tracked"}</div></div>
-          <Button icon={Plus} onClick={() => setPaying(true)}>Record payment</Button>
+          <div>
+            <div className="text-[12px] text-muted">{st ? `${st.imported ? "Statement" : "Estimated bill"} of ${shortDate(st.to)}` : "Statement"}</div>
+            <div className={cn("mt-0.5 text-[16px] font-semibold", ds?.cls)}>{ds ? (ds.open ? ds.label : ds.label === "Paid" ? "Paid, nothing due" : ds.label) : "No statement yet"}</div>
+          </div>
+          <div className="flex gap-2"><Button variant="ghost" icon={UploadSimple} onClick={() => setUploading(true)}>Upload statement</Button><Button icon={Plus} onClick={() => setPaying(true)}>Record payment</Button></div>
         </div>
         {st ? (
           <>
             <div className="mt-4 grid grid-cols-3 gap-3">
-              <Figure label="Statement amount" value={inr(st.billed_paise)} sub={`as of ${shortDate(st.to)}`} />
-              <Figure label="Paid so far" value={inr(st.paid_paise)} cls={st.paid_paise > 0 ? "text-up" : undefined} />
-              <Figure label="Remaining due" value={inr(st.unpaid_paise)} cls={st.status === "overdue" ? "text-down" : st.unpaid_paise > 0 ? "text-warn" : "text-up"} sub={st.unpaid_paise > 0 ? `by ${shortDate(st.due_date)}` : undefined} />
+              <Figure label="Bill amount" value={inr(st.billed_paise)} sub={`due by ${shortDate(st.due_date)}`} />
+              <Figure label="Paid since" value={inr(st.paid_paise)} cls={st.paid_paise > 0 ? "text-up" : undefined} sub={`on or after ${shortDate(st.to)}`} />
+              <Figure label="Left to pay" value={inr(st.unpaid_paise)} cls={st.status === "overdue" ? "text-down" : st.unpaid_paise > 0 ? "text-warn" : "text-up"} sub={st.unpaid_paise > 0 && st.min_due_paise > 0 ? `minimum ${inr(st.min_due_paise)}` : undefined} />
             </div>
-            {st.unpaid_paise > 0 && <p className="num mt-3 text-[12px] text-muted">Minimum due {inr(st.min_due_paise)}</p>}
+            {st.breakdown && (
+              <dl className="mt-4 space-y-1 border-t border-line-soft pt-3 text-[12px]">
+                {([["Opening balance", st.breakdown.opening_paise, ""], ["New spends", st.breakdown.spends_paise, "+"], ["Interest and fees", st.breakdown.charges_paise, "+"], ["Payments, refunds and credits", st.breakdown.credits_paise, "−"]] as const).map(([k, v, sign]) => (
+                  <div key={k} className="flex justify-between gap-3"><dt className="text-muted">{sign && `${sign} `}{k}</dt><dd className="num font-medium">{inr(v)}</dd></div>
+                ))}
+                <div className="flex justify-between gap-3 border-t border-line-soft pt-1 font-semibold"><dt>= Bill amount</dt><dd className="num">{inr(st.billed_paise)}</dd></div>
+              </dl>
+            )}
+            {st.stale && <p className="mt-3 flex items-center gap-1.5 text-[12px] text-warn"><Warning size={13} weight="bold" />A newer statement should be out. Upload it so the bill and the outstanding stay exact.</p>}
+            {!st.imported && <p className="mt-3 text-[12px] text-muted">This bill is estimated from your transactions and ignores any balance carried over. Upload the statement PDF for the exact figures.</p>}
           </>
-        ) : <p className="mt-3 text-[12px] text-muted">Set the billing date and last date to pay on this card to track each statement.</p>}
+        ) : <p className="mt-3 text-[12px] text-muted">Upload the statement PDF to see the exact bill, or set the billing date and last date to pay on this card to track each statement.</p>}
       </section>
 
       {st && <div className="mt-6"><SectionTitle icon={Receipt}>Statement timeline</SectionTitle><Timeline card={c} payments={list} /></div>}
@@ -241,7 +256,7 @@ function CardDetail({ card: c, onEdit, onClose }: { card: Card; onEdit: () => vo
             ["Statement date", c.billing_day ? `Day ${c.billing_day} of every month${c.days_to_billing !== undefined ? ` · ${inDays(c.days_to_billing)}` : ""}` : "Not set"],
             ["Last date to pay", c.due_day ? `Day ${c.due_day} of every month${c.days_to_due !== undefined ? ` · ${inDays(c.days_to_due)}` : ""}` : "Not set"],
             ["Cycle started", shortDate(c.cycle_start)],
-            ["Payments this cycle", st ? inr(st.paid_paise) : "–"],
+            ["Paid since the statement", st ? inr(st.paid_paise) : "–"],
             ["Spends this cycle", `${inr(c.cycle_spent_paise)} · ${c.cycle_txns} transaction${c.cycle_txns === 1 ? "" : "s"}`],
             ...(shared ? [["Group outstanding", inr(c.group_used_paise ?? 0)]] as const : []),
             ...(st && st.unpaid_paise > 0 ? [[`Interest if only minimum is paid (${st.apr}% a year)`, inr(st.interest_if_min_paise)], ["Interest if unpaid", inr(st.interest_if_skipped_paise)]] as const : []),
@@ -263,6 +278,7 @@ function CardDetail({ card: c, onEdit, onClose }: { card: Card; onEdit: () => vo
 
       <div className="mt-6 flex border-t border-line pt-4"><Button variant="ghost" icon={PencilSimple} onClick={onEdit}>Edit card</Button></div>
       {paying && <RecordPaymentDialog card={c} onClose={() => setPaying(false)} />}
+      {uploading && <CardStatementDialog card={c} onClose={() => setUploading(false)} />}
     </Modal>
   );
 }

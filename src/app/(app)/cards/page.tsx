@@ -2,10 +2,10 @@
 
 import { Suspense, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { CalendarCheck, CreditCard, Gauge, Plus, Wallet } from "@phosphor-icons/react";
+import { CalendarCheck, CreditCard, Gauge, Plus, UploadSimple, Wallet } from "@phosphor-icons/react";
 import { Button } from "@/components/atoms";
 import { EmptyState, RowSkeleton, StatCard, StatSkeleton } from "@/components/molecules";
-import { CardAdviceCard, CardForm, CardTile, dueStatus } from "@/components/organisms";
+import { CardAdviceCard, CardForm, CardStatementDialog, CardTile, dueStatus } from "@/components/organisms";
 import { PageLayout } from "@/components/templates";
 import { api, type Card, type CardInput, useAct, useCards, useCopilot } from "@/lib/api";
 import { cn } from "@/lib/cn";
@@ -20,6 +20,7 @@ function Cards() {
   const [saving, setSaving] = useState(false);
   // undefined = closed, null = adding, Card = editing
   const [form, setForm] = useState<Card | null | undefined>(undefined);
+  const [uploading, setUploading] = useState<Card>();
   const cards = q.data ?? [];
 
   // a card that shares carries its owner's limit, so only owners add to the total or the limit would count twice
@@ -30,6 +31,8 @@ function Cards() {
   const next = dues[0];
   const owing = dues.reduce((t, d) => t + d.st.unpaid_paise, 0);
   const util = limit > 0 ? used / limit : 0;
+  // Credit cards whose bill is still a guess (no statement uploaded) or whose last statement is a month old.
+  const toUpload = cards.filter((c) => c.kind !== "paylater" && !(c.statement?.imported && !c.statement.stale));
 
   const save = (input: CardInput) => {
     setSaving(true);
@@ -52,12 +55,28 @@ function Cards() {
 
       {dues.length > 0 && (
         <section className="mt-6 border border-line bg-surface">
-          <div className="flex items-baseline justify-between border-b border-line bg-tint px-4 py-2.5 sm:px-6"><h2 className="text-[13px] font-semibold">Upcoming payments</h2><span className="num text-[12px] text-muted">{inr(owing)} across {dues.length} statement{dues.length === 1 ? "" : "s"}</span></div>
+          <div className="flex items-baseline justify-between border-b border-line bg-tint px-4 py-2.5 sm:px-6"><h2 className="text-[13px] font-semibold">Bills to pay</h2><span className="num text-[12px] text-muted">{inr(owing)} across {dues.length} statement{dues.length === 1 ? "" : "s"}</span></div>
           <ul className="divide-y divide-line-soft">
             {dues.map(({ card: c, st }) => (
               <li key={c.id} className="flex items-center justify-between gap-3 px-4 py-3 sm:px-6">
-                <span className="min-w-0"><span className="block truncate text-[14px] font-medium">{c.name}</span><span className={cn("block text-[12px]", st.status === "overdue" ? "text-down" : "text-muted")}>{st.status === "overdue" ? `Overdue since ${shortDate(st.due_date)}` : `Due ${shortDate(st.due_date)}`}{st.paid_paise > 0 && ` · ${inr(st.paid_paise)} already paid`}</span></span>
+                <span className="min-w-0"><span className="block truncate text-[14px] font-medium">{c.name}</span>
+                  <span className="block text-[12px] text-muted">Bill {inr(st.billed_paise)} generated {shortDate(st.to)}{st.paid_paise > 0 && ` · ${inr(st.paid_paise)} paid`}</span>
+                  <span className={cn("block text-[12px]", st.status === "overdue" ? "text-down" : "text-muted")}>{st.status === "overdue" ? `Overdue since ${shortDate(st.due_date)}` : `Pay by ${shortDate(st.due_date)}`}{st.min_due_paise > 0 && ` · minimum ${inr(st.min_due_paise)}`}</span></span>
                 <span className="num shrink-0 text-[16px] font-semibold">{inr(st.unpaid_paise)}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {toUpload.length > 0 && cards.length > 0 && (
+        <section className="mt-6 border border-line bg-surface">
+          <div className="border-b border-line bg-tint px-4 py-2.5 sm:px-6"><h2 className="text-[13px] font-semibold">Statements to upload</h2></div>
+          <ul className="divide-y divide-line-soft">
+            {toUpload.map((c) => (
+              <li key={c.id} className="flex items-center justify-between gap-3 px-4 py-3 sm:px-6">
+                <span className="min-w-0"><span className="block truncate text-[14px] font-medium">{c.name}</span><span className="block text-[12px] text-muted">{c.statement?.stale ? `Last statement is from ${shortDate(c.statement.to)}` : "Upload the statement PDF for the exact bill, due date and outstanding"}</span></span>
+                <Button variant="ghost" icon={UploadSimple} onClick={() => setUploading(c)}>Upload</Button>
               </li>
             ))}
           </ul>
@@ -79,6 +98,7 @@ function Cards() {
         )}
       </div>
 
+      {uploading && <CardStatementDialog card={uploading} onClose={() => setUploading(undefined)} />}
       {form !== undefined && <CardForm key={form?.id ?? "new"} initial={form ?? undefined} pending={saving} onSave={save} onClose={() => setForm(undefined)} />}
     </PageLayout>
   );
