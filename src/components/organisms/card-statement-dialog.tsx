@@ -31,7 +31,7 @@ export function CardStatementDialog({ card: c, onClose }: { card: Card; onClose:
   return (
     <Modal title="Upload statement" subtitle={c.name} icon={UploadSimple} onClose={onClose} wide>
       <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); preview.mutate(); }}>
-        <FormField label="Statement PDF" hint="Federal Bank One and HDFC Bank card statements can be read. Up to 10 MB.">
+        <FormField label="Statement PDF" hint="Federal Bank One, HDFC Bank and Axis Bank Neo card statements can be read. Up to 10 MB.">
           <Input type="file" required disabled={busy} accept=".pdf,application/pdf" onChange={(e) => { setFile(e.target.files?.[0]); reset(); }} />
         </FormField>
         <FormField label="PDF password" hint="Only if the PDF asks for one. It is not saved.">
