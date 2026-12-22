@@ -31,7 +31,7 @@ export function CardStatementDialog({ card: c, onClose }: { card: Card; onClose:
   return (
     <Modal title="Upload statement" subtitle={c.name} icon={UploadSimple} onClose={onClose} wide>
       <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); preview.mutate(); }}>
-        <FormField label="Statement PDF" hint="Federal Bank One, HDFC Bank and Axis Bank Neo card statements can be read. Up to 10 MB.">
+        <FormField label="Statement PDF" hint={c.kind === "paylater" ? "Print the Amazon Pay transactions page (amazon.in/gp/payment/statement) to PDF. Pay Later spends are added. Up to 10 MB." : "Federal Bank One, HDFC Bank and Axis Bank Neo card statements can be read. Up to 10 MB."}>
           <Input type="file" required disabled={busy} accept=".pdf,application/pdf" onChange={(e) => { setFile(e.target.files?.[0]); reset(); }} />
         </FormField>
         <FormField label="PDF password" hint="Only if the PDF asks for one. It is not saved.">
@@ -43,6 +43,7 @@ export function CardStatementDialog({ card: c, onClose }: { card: Card; onClose:
 
       {r && st && (
         <div className="mt-5 space-y-5 text-[13px]">
+          {!r.no_bill && <>
           <div className="grid grid-cols-2 gap-4 border border-line p-4 sm:grid-cols-4">
             {([["Statement date", shortDate(st.statement_date)], ["Pay by", shortDate(st.due_date)], ["Total due", inr(st.total_due_paise)], ["Minimum due", inr(st.min_due_paise)]] as const).map(([k, v]) => (
               <div key={k}><div className="text-[12px] text-muted">{k}</div><div className="num mt-0.5 text-[16px] font-semibold">{v}</div></div>
@@ -54,6 +55,7 @@ export function CardStatementDialog({ card: c, onClose }: { card: Card; onClose:
             ))}
             <div className="flex justify-between gap-3 border-t border-line pt-1.5 font-semibold"><dt>= Total due</dt><dd className="num">{inr(st.total_due_paise)}</dd></div>
           </dl>
+          </>}
 
           {r.rows_error ? (
             <p className="flex items-start gap-1.5 bg-warn-bg p-3 text-warn"><Warning size={14} weight="bold" className="mt-0.5 shrink-0" /><span>The bill was read, but its transaction list could not be checked ({r.rows_error}). Saving keeps the bill and adds no transactions.</span></p>
@@ -72,7 +74,7 @@ export function CardStatementDialog({ card: c, onClose }: { card: Card; onClose:
               )}
             </div>
           )}
-          <Button loading={save.isPending} disabled={preview.isPending} onClick={() => save.mutate(undefined)}>{r.rows_error || !r.add.length ? "Save statement" : `Save statement and add ${r.add.length}`}</Button>
+          <Button loading={save.isPending} disabled={preview.isPending || (!!r.no_bill && !r.add.length)} onClick={() => save.mutate(undefined)}>{r.no_bill ? (r.add.length ? `Add ${r.add.length}` : "Nothing new to add") : r.rows_error || !r.add.length ? "Save statement" : `Save statement and add ${r.add.length}`}</Button>
         </div>
       )}
     </Modal>

@@ -467,6 +467,8 @@ export type CardStatementReport = {
   add: { date: string; vendor: string; kind: "spend" | "refund" | "payment"; paise: number; unknown_vendor?: boolean }[];
   /** Why the rows were not added; the bill itself is still saved. */
   rows_error?: string;
+  /** Amazon Pay: a list of transactions with no bill, so `statement` is empty. */
+  no_bill?: boolean;
 };
 /** Without apply the backend only reports what the statement holds and what it would add. */
 export async function importCardStatement(cardId: string, file: File, password: string, apply: boolean) {
