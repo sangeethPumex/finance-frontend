@@ -34,6 +34,15 @@
   --color-repaid: #7c3aed;   /* card bill payments: money repaid to a card (same violet as the cash-flow chart) */
   --color-repaid-bg: #f4effd;
 
+  /* Semantic meaning, used on the credit cards page. Colour says what a figure means, never decorates. Pair it with a label or an icon. */
+  --color-positive: #24825f;       /* low utilisation, confirmed payments, no recorded fees */
+  --color-attention: #b47b21;      /* approaching deadlines, possible interest costs */
+  --color-attention-bg: #fbf4e6;
+  --color-critical: #b83a40;       /* overdue, charged interest, limit exceeded */
+  --color-critical-bg: #faeeee;
+  --color-informational: #426b9b;  /* forecasts, billing cycle insights */
+  --color-secondary: #787772;      /* dates, supporting context, metadata */
+
   --radius-xs: 2px;
   --radius-sm: 2px;
   --radius-md: 2px;

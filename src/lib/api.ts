@@ -481,6 +481,18 @@ export async function importCardStatement(cardId: string, file: File, password: 
 }
 /** One saved statement of one card, for the bill chart. */
 export type BillPoint = { card_id: string; date: string; total_due_paise: number; spends_paise: number; charges_paise: number };
+/** Derived on the server from statements, payments, balances and loans. Money is paise. */
+export type CardAnalytics = {
+  projection: { month: string; spent_paise: number; days_elapsed: number; days_in_month: number; projected_paise: number; daily_paise: number; confidence: "low" | "medium" | "high" };
+  deviation: { months: number; mean_paise: number; stddev_paise: number; latest_month: string; latest_paise: number; vs_mean_pct: number; z_score: number; unusual: boolean; direction: "above" | "below" | "in_line"; enough_months: boolean };
+  history: {
+    statements: number; full: number; minimum: number; late: number; pending: number; on_time_pct: number; full_pct: number; avg_days_early: number | null; interest_paise: number; statements_known: number;
+    recent: { card_id: string; statement_date: string; due_date: string; total_due_paise: number; paid_by_due_paise: number; outcome: "full" | "minimum" | "late" | "pending" | "none"; days_early?: number }[];
+  };
+  cash: { cash_paise: number; accounts: number; due_30d_paise: number; short_paise: number; left_paise: number; covered: boolean; note?: string; bills: { card_id: string; name: string; due_date: string; unpaid_paise: number; cash_after_paise: number; covered: boolean }[] };
+  emi: { outstanding_paise: number; emi_left_paise: number; emi_monthly_paise: number; regular_paise: number; committed_share: number; utilisation_ex_emi?: number; cards: { card_id: string; name: string; used_paise: number; emi_left_paise: number; regular_paise: number }[] };
+};
+export const useCardAnalytics = () => useQuery({ queryKey: ["cards", "analytics"], queryFn: () => api<CardAnalytics>("/cards/analytics"), staleTime: 60_000 });
 export const useCardBills = () => useQuery({ queryKey: ["cards", "bills"], queryFn: () => api<BillPoint[]>("/cards/bills") });
 
 // ---- Statement import: money here is paise ----

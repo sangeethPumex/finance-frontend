@@ -1,27 +1,30 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ChartLineUp, Percent, Receipt, TrendUp } from "@phosphor-icons/react";
-import { StatCard } from "@/components/molecules";
 import { Tabs } from "@/components/molecules/tabs";
 import type { BillPoint, Card } from "@/lib/api";
+import type { Spend } from "@/lib/card-insights";
+import { cn } from "@/lib/cn";
 import { inr } from "@/lib/money";
 
 type Metric = "bill" | "spend";
 const COLORS = ["#1c1c1b", "#1f8a5b", "#c98a12", "#3b6fb6", "#a64c4c", "#7a5ea8"];
-const GRID = "#EAEAE7", PAD = { l: 56, r: 16, t: 16, b: 28 };
-const short = (p: number) => { const a = Math.abs(p); return a >= 1e7 ? `₹${(p / 1e7).toFixed(1)}L` : `₹${(p / 1e5).toFixed(0)}K`; };
+const GRID = "#EAEAE7", PAD = { l: 56, r: 16, t: 20, b: 28 };
+const short = (p: number) => { const a = Math.abs(p); return a >= 1e7 ? `₹${(p / 1e7).toFixed(1)}Cr` : a >= 1e5 ? `₹${(p / 1e5).toFixed(1).replace(/\.0$/, "")}L` : `₹${(p / 1e3).toFixed(0)}K`; };
 const label = (m: string) => new Date(`${m}-01T00:00:00Z`).toLocaleDateString("en-IN", { month: "short", year: "2-digit", timeZone: "UTC" });
-const next = (m: string) => { const [y, mo] = m.split("-").map(Number); return mo === 12 ? `${y + 1}-01` : `${y}-${String(mo + 1).padStart(2, "0")}`; };
+const monthName = (m: string) => new Date(`${m}-01T00:00:00Z`).toLocaleDateString("en-IN", { month: "long", timeZone: "UTC" });
+const pct = (a: number, b: number) => (b > 0 ? ((a - b) / b) * 100 : undefined);
+const sign = (n: number) => `${n >= 0 ? "+" : "−"}${Math.abs(n).toFixed(1)}%`;
 
-/** Each card's bill (or spend) by statement month, one line per card that has statements, with the spending numbers above it. */
-export function CardBillsChart({ bills, cards }: { bills: BillPoint[]; cards: Card[] }) {
+/** Each card's bill (or spend) by statement month, with the numbers that explain it above. A month with no statement is shaded: unknown is not zero. */
+export function CardBillsChart({ bills, cards, spend }: { bills: BillPoint[]; cards: Card[]; spend: Spend }) {
   const [metric, setMetric] = useState<Metric>("bill"), [hover, setHover] = useState<number>();
-  const box = useRef<HTMLDivElement>(null), [W, setW] = useState(800);
-  const H = W < 520 ? 220 : 280;
+  const [only, setOnly] = useState<string>(), [showAvg, setShowAvg] = useState(true);
+  const box = useRef<HTMLDivElement>(null), [W, setW] = useState(640);
+  const H = W < 520 ? 220 : 270;
   useEffect(() => {
     if (!box.current) return;
-    const ro = new ResizeObserver(([e]) => setW(Math.round(e.contentRect.width) || 800));
+    const ro = new ResizeObserver(([e]) => setW(Math.round(e.contentRect.width) || 640));
     ro.observe(box.current);
     return () => ro.disconnect();
   }, []);
@@ -29,46 +32,65 @@ export function CardBillsChart({ bills, cards }: { bills: BillPoint[]; cards: Ca
   const d = useMemo(() => {
     if (bills.length === 0) return null;
     const names = new Map(cards.map((c) => [c.id, c.name]));
-    const months: string[] = [];
-    for (let m = bills[0].date.slice(0, 7); m <= bills[bills.length - 1].date.slice(0, 7); m = next(m)) months.push(m); // every month, so a gap shows as a gap
     const by = new Map<string, Map<string, BillPoint>>(); // card -> month -> bill
     for (const b of bills) (by.get(b.card_id) ?? by.set(b.card_id, new Map()).get(b.card_id)!).set(b.date.slice(0, 7), b);
     const lines = [...by].map(([id, byMonth], i) => ({ id, name: names.get(id) ?? "Card", color: COLORS[i % COLORS.length], byMonth }));
-    const totals = months.map((m) => {
-      const here = bills.filter((b) => b.date.startsWith(m));
-      return { m, spend: here.reduce((t, b) => t + b.spends_paise, 0), fees: here.reduce((t, b) => t + b.charges_paise, 0), n: here.length };
-    });
-    return { months, lines, totals };
-  }, [bills, cards]);
+    return { lines, months: spend.months.map((m) => m.m) };
+  }, [bills, cards, spend.months]);
 
-  if (!d) return null;
+  if (!d || !spend.last || !spend.peak) return null;
+  const vis = d.lines.filter((l) => !only || l.id === only);
   const val = (b?: BillPoint) => (b ? (metric === "bill" ? b.total_due_paise : b.spends_paise) : undefined);
-  const all = d.lines.flatMap((l) => d.months.map((m) => val(l.byMonth.get(m))).filter((v): v is number => v !== undefined));
-  const lo = Math.min(0, ...all), hi = Math.max(...all, 1), top = hi + (hi - lo) * 0.1;
+  const prevOf = (l: (typeof d.lines)[number], i: number) => (i > 0 ? val(l.byMonth.get(d.months[i - 1])) : undefined);
+  const all = vis.flatMap((l) => d.months.map((m) => val(l.byMonth.get(m))).filter((v): v is number => v !== undefined));
+  const mean = all.length ? all.reduce((t, v) => t + v, 0) / all.length : undefined; // the average of what is plotted, so the line is true to the scale of the points
+  const lo = Math.min(0, ...all), hi = Math.max(...all, 1), top = hi + (hi - lo) * 0.12;
   const x = (i: number) => PAD.l + (d.months.length === 1 ? (W - PAD.l - PAD.r) / 2 : (i / (d.months.length - 1)) * (W - PAD.l - PAD.r));
   const y = (v: number) => PAD.t + (1 - (v - lo) / (top - lo)) * (H - PAD.t - PAD.b);
   const ticks = [0, 1, 2, 3].map((i) => lo + ((top - lo) * i) / 3);
   const every = Math.ceil(d.months.length / Math.max(Math.floor((W - PAD.l) / 56), 1)); // keep month labels from overlapping
+  const band = d.months.length === 1 ? 24 : (W - PAD.l - PAD.r) / (d.months.length - 1);
 
-  const have = d.totals.filter((t) => t.n > 0), last = have[have.length - 1], prevT = d.totals[d.totals.indexOf(last) - 1];
-  const avg = have.reduce((t, m) => t + m.spend, 0) / have.length, peak = have.reduce((b, m) => (m.spend > b.spend ? m : b));
-  const fees = have.reduce((t, m) => t + m.fees, 0);
-  const change = prevT && prevT.n > 0 && prevT.spend > 0 ? ((last.spend - prevT.spend) / prevT.spend) * 100 : undefined;
+  const { last, peak, avg } = spend, vsAvg = pct(last.spend, avg);
+  // the peak point of whichever line is highest, so the annotation sits on a real point
+  let peakPt: { i: number; v: number; color: string } | undefined;
+  for (const l of vis) d.months.forEach((m, i) => { const v = val(l.byMonth.get(m)); if (v !== undefined && (!peakPt || v > peakPt.v)) peakPt = { i, v, color: l.color }; });
+  const spiky = peakPt && spend.peakTimes && spend.peakTimes >= 1.5 && spend.months.filter((m) => m.n > 0).length > 2;
 
   return (
-    <section className="mt-6">
-      <div className="grid grid-cols-2 gap-4 xl:grid-cols-4">
-        <StatCard label={`Spent in ${label(last.m)}`} icon={Receipt} value={inr(last.spend)}
-          sub={`${change === undefined ? "" : `${change >= 0 ? "Up" : "Down"} ${Math.abs(Math.round(change))}% on the month before · `}${last.n} of ${d.lines.length} cards`} />
-        <StatCard label="Monthly average" icon={ChartLineUp} value={inr(Math.round(avg))} sub={`Over ${have.length} month${have.length === 1 ? "" : "s"} of statements`} />
-        <StatCard label="Highest month" icon={TrendUp} value={inr(peak.spend)} tone={peak.spend > avg * 1.3 ? "warn" : "neutral"} sub={label(peak.m)} />
-        <StatCard label="Interest and fees" icon={Percent} value={inr(fees)} tone={fees > 0 ? "bad" : "good"} sub={fees > 0 ? "Paid on these statements: pay in full to avoid it" : "None charged on these statements"} />
+    <section className="border border-line bg-surface">
+      <div className="border-b border-line px-4 py-3 sm:px-5">
+        <div className="flex flex-wrap items-baseline justify-between gap-2"><h2 className="text-[18px] font-semibold">Credit card activity</h2><span className="text-[13px] text-muted">{spend.months.length} month{spend.months.length === 1 ? "" : "s"} of statements</span></div>
+        <dl className="mt-3 grid grid-cols-3 gap-4">
+          <div><dt className="text-[12px] font-medium text-muted">Monthly average</dt><dd className="num mt-0.5 text-[22px] font-medium leading-tight">{inr(Math.round(avg))}</dd></div>
+          <div><dt className="text-[12px] font-medium text-muted">{monthName(last.m)}{spend.partial ? " so far" : ""}</dt><dd className="num mt-0.5 text-[22px] font-medium leading-tight">{inr(last.spend)}</dd></div>
+          <div><dt className="text-[12px] font-medium text-muted">Compared to average</dt><dd className="num mt-0.5 text-[22px] font-medium leading-tight">{vsAvg === undefined || spend.months.filter((m) => m.n > 0).length < 2 ? "–" : sign(vsAvg)}</dd></div>
+        </dl>
+        {spend.peakTimes && peak.m !== last.m && (
+          <div className="mt-4 border-t border-line-soft pt-3">
+            <div className="text-[12px] font-medium text-muted">Spending comparison</div>
+            <div className="mt-2 flex flex-col gap-1.5" role="img" aria-label={`${monthName(peak.m)} ${inr(peak.spend)}, monthly average ${inr(Math.round(avg))}, ${monthName(last.m)} ${inr(last.spend)}`}>
+              {([[monthName(peak.m), peak.spend, "bg-ink"], ["Monthly average", avg, "bg-faint"], [`${monthName(last.m)}${spend.partial ? " so far" : ""}`, last.spend, "bg-secondary"]] as const).map(([k, v, c]) => (
+                <div key={k} className="grid grid-cols-[110px_1fr_auto] items-center gap-3 text-[12px]">
+                  <span className="truncate text-muted">{k}</span>
+                  <span className="h-1.5 bg-tint"><span className={cn("block h-full", c)} style={{ width: `${Math.max((v / peak.spend) * 100, 1)}%` }} /></span>
+                  <span className="num font-medium">{inr(Math.round(v))}</span>
+                </div>
+              ))}
+            </div>
+            <p className="mt-2 text-[13px] text-sub">{monthName(peak.m)} spending was about {spend.peakTimes.toFixed(1)}× your monthly average.{" "}
+              {last.spend < avg ? `${monthName(last.m)} is lower so far` : `${monthName(last.m)} is above average so far`}{spend.partial ? ", but the month and statement coverage are incomplete" : ""}.</p>
+          </div>
+        )}
       </div>
 
-      <div className="mt-4 border border-line bg-surface p-4 sm:p-6">
+      <div className="p-4 sm:p-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 className="text-[13px] font-semibold">{metric === "bill" ? "Bill by month" : "Spending by month"}</h2>
-          <Tabs value={metric} onChange={setMetric} items={[{ value: "bill", label: "Bill" }, { value: "spend", label: "Spends" }]} className="border-0!" />
+          <h3 className="text-[14px] font-medium">{metric === "bill" ? "Bill by month" : "Spending by month"}</h3>
+          <div className="flex items-center gap-3">
+            {metric === "spend" && <label className="flex cursor-pointer items-center gap-1.5 text-[12px] text-muted"><input type="checkbox" checked={showAvg} onChange={(e) => setShowAvg(e.target.checked)} className="accent-ink" />Average</label>}
+            <Tabs value={metric} onChange={setMetric} items={[{ value: "bill", label: "Bill" }, { value: "spend", label: "Spends" }]} className="border-0!" />
+          </div>
         </div>
         <div ref={box} className="relative mt-2">
           <svg viewBox={`0 0 ${W} ${H}`} width={W} height={H} className="block touch-pan-y" role="img" aria-label="Credit card bills by month"
@@ -77,15 +99,18 @@ export function CardBillsChart({ bills, cards }: { bills: BillPoint[]; cards: Ca
               const px = e.clientX - e.currentTarget.getBoundingClientRect().left;
               setHover(d.months.reduce((b, _, k) => (Math.abs(x(k) - px) < Math.abs(x(b) - px) ? k : b), 0));
             }}>
+            <defs><pattern id="nostmt" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="6" stroke="#d3d0ca" strokeWidth="1" /></pattern></defs>
+            {spend.months.map((m, i) => m.n === 0 && <rect key={m.m} x={x(i) - band / 2} y={PAD.t} width={band} height={H - PAD.t - PAD.b} fill="url(#nostmt)" opacity={0.7}><title>No statement uploaded for {label(m.m)}</title></rect>)}
             {ticks.map((v) => (
               <g key={v}>
                 <line x1={PAD.l} x2={W - PAD.r} y1={y(v)} y2={y(v)} stroke={GRID} />
                 <text x={PAD.l - 8} y={y(v) + 4} textAnchor="end" className="fill-muted text-[11px] tabular-nums">{short(v)}</text>
               </g>
             ))}
+            {metric === "spend" && showAvg && mean !== undefined && <g><line x1={PAD.l} x2={W - PAD.r} y1={y(mean)} y2={y(mean)} stroke="#787772" strokeDasharray="4 4" /><text x={W - PAD.r} y={y(mean) - 5} textAnchor="end" className="fill-secondary text-[10px]">average statement {short(mean)}</text></g>}
             {d.months.map((m, i) => i % every === 0 && <text key={m} x={x(i)} y={H - 8} textAnchor="middle" className="fill-muted text-[11px]">{label(m)}</text>)}
             {hover !== undefined && <line x1={x(hover)} x2={x(hover)} y1={PAD.t} y2={H - PAD.b} stroke="#1c1c1b" strokeOpacity={0.25} strokeDasharray="3 3" />}
-            {d.lines.map((l) => {
+            {vis.map((l) => {
               const pts = d.months.map((m, i) => ({ i, v: val(l.byMonth.get(m)) }));
               const path = pts.reduce((s, p, k) => (p.v === undefined ? s : `${s}${pts[k - 1]?.v === undefined ? "M" : "L"}${x(p.i).toFixed(1)},${y(p.v).toFixed(1)}`), "");
               return (
@@ -95,21 +120,40 @@ export function CardBillsChart({ bills, cards }: { bills: BillPoint[]; cards: Ca
                 </g>
               );
             })}
+            {spiky && peakPt && (
+              <g aria-hidden>
+                <circle cx={x(peakPt.i)} cy={y(peakPt.v)} r={7} fill="none" stroke={peakPt.color} strokeOpacity={0.5} />
+                <text x={Math.min(Math.max(x(peakPt.i), PAD.l + 40), W - PAD.r - 40)} y={Math.max(y(peakPt.v) - 12, 10)} textAnchor="middle" className="fill-sub text-[11px] font-medium">{inr(peakPt.v)} · {spend.peakTimes!.toFixed(1)}× avg</text>
+              </g>
+            )}
           </svg>
           {hover !== undefined && (
-            <div role="status" className="pointer-events-none absolute top-2 rounded-lg border border-white/60 bg-white/70 px-3 py-2 text-[12px] shadow-[0_4px_16px_rgba(0,0,0,.08)] backdrop-blur-md"
+            <div role="status" className="pointer-events-none absolute top-2 rounded-lg border border-white/60 bg-white/80 px-3 py-2 text-[12px] shadow-[0_4px_16px_rgba(0,0,0,.08)] backdrop-blur-md"
               style={x(hover) > W / 2 ? { right: W - x(hover) + 10 } : { left: x(hover) + 10 }}>
               <div className="mb-1 text-[11px] text-muted">{label(d.months[hover])}</div>
-              {d.lines.map((l) => { const v = val(l.byMonth.get(d.months[hover])); return v === undefined ? null : (
-                <div key={l.id} className="flex items-center gap-2 whitespace-nowrap"><span className="size-2 shrink-0 rounded-full" style={{ background: l.color }} /><span className="text-sub">{l.name}</span><span className="num ml-auto pl-3 font-semibold text-ink">{inr(v)}</span></div>
-              ); })}
+              {spend.months[hover].n === 0 && <div className="text-muted">No statement uploaded</div>}
+              {vis.map((l) => {
+                const v = val(l.byMonth.get(d.months[hover])); if (v === undefined) return null;
+                const p = prevOf(l, hover), ch = p === undefined ? undefined : pct(v, p);
+                return (
+                  <div key={l.id} className="flex items-center gap-2 whitespace-nowrap"><span className="size-2 shrink-0 rounded-full" style={{ background: l.color }} /><span className="text-sub">{l.name}</span>
+                    <span className="num ml-auto pl-3 font-semibold text-ink">{inr(v)}</span>{ch !== undefined && <span className="num w-14 text-right text-muted">{sign(ch)}</span>}</div>
+                );
+              })}
             </div>
           )}
         </div>
-        <ul className="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-[12px]">
-          {d.lines.map((l) => <li key={l.id} className="flex items-center gap-2"><span className="h-0.5 w-4" style={{ background: l.color }} /><span className="text-sub">{l.name}</span></li>)}
+        <ul className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-[12px]">
+          {d.lines.map((l) => (
+            <li key={l.id}>
+              <button type="button" aria-pressed={only === l.id} onClick={() => setOnly(only === l.id ? undefined : l.id)} className={cn("flex items-center gap-2 py-0.5 transition-opacity", only && only !== l.id && "opacity-40")}>
+                <span className="h-0.5 w-4" style={{ background: l.color }} /><span className={cn("text-sub", only === l.id && "font-medium text-ink")}>{l.name}</span>
+              </button>
+            </li>
+          ))}
+          {spend.months.some((m) => m.n === 0) && <li className="flex items-center gap-2 py-0.5 text-muted"><span className="h-2.5 w-4 border border-line" style={{ background: "repeating-linear-gradient(45deg,#d3d0ca 0 1px,transparent 1px 5px)" }} />No statement</li>}
         </ul>
-        <p className="mt-2 text-[12px] text-muted">Each point is a statement you uploaded, placed in the month it was generated. Upload earlier statements to extend the lines.</p>
+        <p className="mt-2 text-[11px] text-faint">Each point is a statement you uploaded, placed in the month it was generated. Select a card to isolate it.</p>
       </div>
     </section>
   );
