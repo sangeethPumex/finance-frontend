@@ -42,6 +42,7 @@
   --color-critical-bg: #faeeee;
   --color-informational: #426b9b;  /* forecasts, billing cycle insights */
   --color-secondary: #787772;      /* dates, supporting context, metadata */
+  --color-unverified: #8b8982;     /* a figure Catalyst has not confirmed from a statement */
 
   --radius-xs: 2px;
   --radius-sm: 2px;

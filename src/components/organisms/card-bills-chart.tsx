@@ -3,14 +3,18 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Tabs } from "@/components/molecules/tabs";
 import type { BillPoint, Card } from "@/lib/api";
-import type { Spend } from "@/lib/card-insights";
+import { TONE_TEXT, varianceTone, type Spend } from "@/lib/card-insights";
 import { cn } from "@/lib/cn";
 import { inr } from "@/lib/money";
 
 type Metric = "bill" | "spend";
 const COLORS = ["#1c1c1b", "#1f8a5b", "#c98a12", "#3b6fb6", "#a64c4c", "#7a5ea8"];
 const GRID = "#EAEAE7", PAD = { l: 56, r: 16, t: 20, b: 28 };
-const short = (p: number) => { const a = Math.abs(p); return a >= 1e7 ? `₹${(p / 1e7).toFixed(1)}Cr` : a >= 1e5 ? `₹${(p / 1e5).toFixed(1).replace(/\.0$/, "")}L` : `₹${(p / 1e3).toFixed(0)}K`; };
+/** Paise to a short axis label in Indian units: K (thousand), L (lakh, 1,00,000) and Cr (crore, 1,00,00,000) of rupees. */
+export const short = (paise: number) => {
+  const r = paise / 100, a = Math.abs(r), trim = (n: number) => n.toFixed(1).replace(/\.0$/, "");
+  return a >= 1e7 ? `₹${trim(r / 1e7)}Cr` : a >= 1e5 ? `₹${trim(r / 1e5)}L` : a >= 1e3 ? `₹${trim(r / 1e3)}K` : `₹${Math.round(r)}`;
+};
 const label = (m: string) => new Date(`${m}-01T00:00:00Z`).toLocaleDateString("en-IN", { month: "short", year: "2-digit", timeZone: "UTC" });
 const monthName = (m: string) => new Date(`${m}-01T00:00:00Z`).toLocaleDateString("en-IN", { month: "long", timeZone: "UTC" });
 const pct = (a: number, b: number) => (b > 0 ? ((a - b) / b) * 100 : undefined);
@@ -55,31 +59,34 @@ export function CardBillsChart({ bills, cards, spend }: { bills: BillPoint[]; ca
   // the peak point of whichever line is highest, so the annotation sits on a real point
   let peakPt: { i: number; v: number; color: string } | undefined;
   for (const l of vis) d.months.forEach((m, i) => { const v = val(l.byMonth.get(m)); if (v !== undefined && (!peakPt || v > peakPt.v)) peakPt = { i, v, color: l.color }; });
-  const spiky = peakPt && spend.peakTimes && spend.peakTimes >= 1.5 && spend.months.filter((m) => m.n > 0).length > 2;
+  // the annotation compares like with like: this metric's peak against this metric's own average (bills against bills, spends against spends)
+  const peakX = peakPt && mean ? peakPt.v / mean : undefined;
+  const spiky = peakPt && peakX !== undefined && peakX >= 1.5 && spend.months.filter((m) => m.n > 0).length > 2;
+  const devTone = varianceTone(vsAvg, spend.partial);
 
   return (
     <section className="border border-line bg-surface">
       <div className="border-b border-line px-4 py-3 sm:px-5">
         <div className="flex flex-wrap items-baseline justify-between gap-2"><h2 className="text-[18px] font-semibold">Credit card activity</h2><span className="text-[13px] text-muted">{spend.months.length} month{spend.months.length === 1 ? "" : "s"} of statements</span></div>
         <dl className="mt-3 grid grid-cols-3 gap-4">
-          <div><dt className="text-[12px] font-medium text-muted">Monthly average</dt><dd className="num mt-0.5 text-[22px] font-medium leading-tight">{inr(Math.round(avg))}</dd></div>
-          <div><dt className="text-[12px] font-medium text-muted">{monthName(last.m)}{spend.partial ? " so far" : ""}</dt><dd className="num mt-0.5 text-[22px] font-medium leading-tight">{inr(last.spend)}</dd></div>
-          <div><dt className="text-[12px] font-medium text-muted">Compared to average</dt><dd className="num mt-0.5 text-[22px] font-medium leading-tight">{vsAvg === undefined || spend.months.filter((m) => m.n > 0).length < 2 ? "–" : sign(vsAvg)}</dd></div>
+          <div><dt className="text-[12px] font-medium text-secondary">Monthly average</dt><dd className="num mt-0.5 text-[22px] font-medium leading-tight">{inr(Math.round(avg))}</dd></div>
+          <div><dt className="text-[12px] font-medium text-secondary">{monthName(last.m)}{spend.partial ? " so far" : ""}</dt><dd className="num mt-0.5 text-[22px] font-medium leading-tight">{inr(last.spend)}</dd></div>
+          <div><dt className="text-[12px] font-medium text-secondary">Compared to average</dt><dd className={cn("num mt-0.5 text-[22px] font-semibold leading-tight", TONE_TEXT[devTone])}>{vsAvg === undefined || spend.months.filter((m) => m.n > 0).length < 2 ? "–" : sign(vsAvg)}{spend.partial && vsAvg !== undefined && <span className="ml-1.5 text-[12px] font-normal text-secondary">incomplete</span>}</dd></div>
         </dl>
         {spend.peakTimes && peak.m !== last.m && (
           <div className="mt-4 border-t border-line-soft pt-3">
             <div className="text-[12px] font-medium text-muted">Spending comparison</div>
             <div className="mt-2 flex flex-col gap-1.5" role="img" aria-label={`${monthName(peak.m)} ${inr(peak.spend)}, monthly average ${inr(Math.round(avg))}, ${monthName(last.m)} ${inr(last.spend)}`}>
-              {([[monthName(peak.m), peak.spend, "bg-ink"], ["Monthly average", avg, "bg-faint"], [`${monthName(last.m)}${spend.partial ? " so far" : ""}`, last.spend, "bg-secondary"]] as const).map(([k, v, c]) => (
+              {([[monthName(peak.m), peak.spend, "bg-attention"], ["Monthly average", avg, "bg-strong"], [`${monthName(last.m)}${spend.partial ? " so far" : ""}`, last.spend, spend.partial ? "partial" : "bg-informational"]] as const).map(([k, v, c]) => (
                 <div key={k} className="grid grid-cols-[110px_1fr_auto] items-center gap-3 text-[12px]">
-                  <span className="truncate text-muted">{k}</span>
-                  <span className="h-1.5 bg-tint"><span className={cn("block h-full", c)} style={{ width: `${Math.max((v / peak.spend) * 100, 1)}%` }} /></span>
+                  <span className="truncate text-secondary">{k}</span>
+                  <span className="h-1.5 bg-tint"><span className={cn("block h-full", c !== "partial" && c)} style={{ width: `${Math.max((v / peak.spend) * 100, 1)}%`, ...(c === "partial" && { background: "repeating-linear-gradient(45deg,var(--color-unverified) 0 3px,transparent 3px 6px)" }) }} /></span>
                   <span className="num font-medium">{inr(Math.round(v))}</span>
                 </div>
               ))}
             </div>
-            <p className="mt-2 text-[13px] text-sub">{monthName(peak.m)} spending was about {spend.peakTimes.toFixed(1)}× your monthly average.{" "}
-              {last.spend < avg ? `${monthName(last.m)} is lower so far` : `${monthName(last.m)} is above average so far`}{spend.partial ? ", but the month and statement coverage are incomplete" : ""}.</p>
+            <p className="mt-2 text-[13px] leading-relaxed text-secondary">{monthName(peak.m)} spending was about <span className="font-semibold text-attention">{spend.peakTimes.toFixed(1)}× your monthly average</span>.{" "}
+              {monthName(last.m)} is {last.spend < avg ? "lower" : "above average"} so far{spend.partial ? <>, <span className="font-medium text-attention">but statement coverage is incomplete</span></> : ""}.</p>
           </div>
         )}
       </div>
@@ -123,7 +130,7 @@ export function CardBillsChart({ bills, cards, spend }: { bills: BillPoint[]; ca
             {spiky && peakPt && (
               <g aria-hidden>
                 <circle cx={x(peakPt.i)} cy={y(peakPt.v)} r={7} fill="none" stroke={peakPt.color} strokeOpacity={0.5} />
-                <text x={Math.min(Math.max(x(peakPt.i), PAD.l + 40), W - PAD.r - 40)} y={Math.max(y(peakPt.v) - 12, 10)} textAnchor="middle" className="fill-sub text-[11px] font-medium">{inr(peakPt.v)} · {spend.peakTimes!.toFixed(1)}× avg</text>
+                <text x={Math.min(Math.max(x(peakPt.i), PAD.l + 40), W - PAD.r - 40)} y={Math.max(y(peakPt.v) - 12, 10)} textAnchor="middle" className="fill-attention text-[11px] font-medium">{inr(peakPt.v)} · {peakX!.toFixed(1)}× avg</text>
               </g>
             )}
           </svg>

@@ -4,7 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { ArrowSquareOut, CaretDown, CheckCircle, CreditCard, HandCoins, LinkSimple, PencilSimple, Plus, Receipt, Trash, UploadSimple, Wallet, Warning } from "@phosphor-icons/react";
 import { api, useAct, useCardActivity, useCardPayments, useAccounts, type BillPoint, type Card } from "@/lib/api";
-import { knowledge } from "@/lib/card-insights";
+import { TONE_TEXT, URGENCY_CLS, knowledge, urgency, varianceTone } from "@/lib/card-insights";
 import { cn } from "@/lib/cn";
 import { shortDate } from "@/lib/dates";
 import { inr } from "@/lib/money";
@@ -29,11 +29,11 @@ export function dueStatus(c: Card): { label: string; cls: string; open: boolean 
   const st = c.statement;
   if (!st) return null;
   switch (st.status) {
-    case "paid": return { label: "Paid", cls: "text-up", open: false };
-    case "no_due": return { label: "Nothing due", cls: "text-muted", open: false };
-    case "overdue": return { label: `Overdue by ${-st.days_to_due} day${st.days_to_due === -1 ? "" : "s"}`, cls: "text-down", open: true };
-    case "partial": return { label: "Partly paid", cls: "text-warn", open: true };
-    default: return { label: `Due ${inDays(st.days_to_due)}`, cls: st.days_to_due <= 3 ? "text-down" : st.days_to_due <= 7 ? "text-warn" : "text-ink", open: true };
+    case "paid": return { label: "Paid", cls: URGENCY_CLS.paid, open: false };
+    case "no_due": return { label: "Nothing due", cls: "text-secondary", open: false };
+    case "overdue": return { label: `Overdue by ${-st.days_to_due} day${st.days_to_due === -1 ? "" : "s"}`, cls: URGENCY_CLS.overdue, open: true };
+    case "partial": return { label: "Partly paid", cls: "text-attention", open: true };
+    default: return { label: `Due ${inDays(st.days_to_due)}`, cls: URGENCY_CLS[urgency(st.days_to_due, st.status)], open: true };
   }
 }
 
@@ -42,17 +42,19 @@ function Figure({ label, value, sub, cls }: { label: string; value: string; sub?
 }
 
 const fill = { good: "bg-positive", warn: "bg-attention", bad: "bg-critical" } as const;
+const text = { good: "text-positive", warn: "text-attention", bad: "text-critical" } as const;
 const ago = (iso: string) => { const n = Math.floor((Date.now() - new Date(iso).getTime()) / 864e5); return n <= 0 ? "today" : n === 1 ? "yesterday" : `${n} days ago`; };
 
 /** The last statements' spends as a thin line, oldest to newest. Needs two statements to say anything. */
 function Trend({ points }: { points: number[] }) {
-  if (points.length < 2) return <span className="text-[12px] text-muted">Not enough statements</span>;
+  if (points.length < 2) return <span className="text-[12px] text-secondary">Not enough statements</span>;
   const hi = Math.max(...points, 1), W = 88, H = 22;
   const pts = points.map((v, i) => `${((i / (points.length - 1)) * W).toFixed(1)},${(H - 2 - (v / hi) * (H - 4)).toFixed(1)}`);
-  const up = points[points.length - 1] > points[points.length - 2];
+  const prev = points[points.length - 2], up = points[points.length - 1] > prev;
+  const t = varianceTone(prev > 0 ? ((points[points.length - 1] - prev) / prev) * 100 : undefined), stroke = t === "attention" ? "#b47b21" : t === "positive" ? "#24825f" : "#1c1c1b";
   return (
-    <span className="flex items-center gap-2"><svg width={W} height={H} aria-hidden><polyline points={pts.join(" ")} fill="none" stroke="#1c1c1b" strokeWidth={1.5} strokeLinejoin="round" /><circle cx={W} cy={Number(pts[pts.length - 1].split(",")[1])} r={2.5} fill="#1c1c1b" /></svg>
-      <span className="text-[12px] text-muted">{up ? "Up" : "Down"} on last statement</span></span>
+    <span className="flex items-center gap-2"><svg width={W} height={H} aria-hidden><polyline points={pts.join(" ")} fill="none" stroke={stroke} strokeWidth={1.5} strokeLinejoin="round" /><circle cx={W} cy={Number(pts[pts.length - 1].split(",")[1])} r={2.5} fill={stroke} /></svg>
+      <span className={cn("text-[12px]", t === "muted" ? "text-secondary" : cn("font-medium", TONE_TEXT[t]))}>{up ? "Up" : "Down"} on last statement</span></span>
   );
 }
 
@@ -69,27 +71,29 @@ export function CardTile({ card: c, bills = [], onEdit, onUpload, onPay, default
       <button type="button" aria-haspopup="dialog" aria-label={`${c.name} details`} onClick={() => setOpen(true)} className="block w-full p-4 pb-0 text-left transition-colors hover:bg-hover/40">
         <CardFace card={c} height={104} />
         <div className="flex items-baseline justify-between gap-3 pt-3.5">
-          <span className="truncate text-[15px] font-semibold">{c.name}</span>
+          <span className="truncate text-[16px] font-semibold">{c.name}</span>
           <span className={cn("shrink-0 text-[12px] font-medium", verified ? (ds?.cls ?? "text-secondary") : "text-attention")}>
             {verified ? (ds?.label ?? "Statement verified") : know === "stale" ? "Statement needs updating" : "Statement missing"}</span>
         </div>
-        <div className="text-[12px] text-muted">{kindLabel(c)}{c.last4 ? ` · ${c.last4}` : ""}</div>
+        <div className="text-[12px] text-secondary">{kindLabel(c)}{c.last4 ? ` · ${c.last4}` : ""}</div>
 
         <div className="mt-3 grid grid-cols-2 gap-4">
           <div className="min-w-0"><div className="text-[12px] text-muted">Outstanding</div>
-            <div className={cn("num mt-0.5 text-[22px] font-medium leading-tight", !verified && "text-sub")}>{inr(c.used_paise)}</div>
-            <div className={cn("text-[12px]", verified ? "text-muted" : "text-attention")}>{verified ? (shared ? "this card only" : "From statement") : "Not verified"}</div></div>
+            {!verified && c.used_paise === 0
+              ? <div className="num mt-0.5 text-[22px] font-medium leading-tight text-unverified" title="Unknown, not zero">–</div>
+              : <div className={cn("num mt-0.5 text-[22px] font-semibold leading-tight", !verified && "font-medium text-unverified")}>{inr(c.used_paise)}</div>}
+            <div className={cn("text-[12px]", verified ? "text-secondary" : "text-attention")}>{verified ? (shared ? "this card only" : "From statement") : c.used_paise === 0 ? "Unknown until a statement is uploaded" : "Estimate, not verified"}</div></div>
           <div className="min-w-0"><div className="text-[12px] text-muted">Next payment</div>
-            {!verified && !owes ? <><div className="mt-0.5 text-[22px] font-medium leading-tight text-secondary">Unknown</div><div className="text-[12px] text-attention">Upload a statement</div></>
-              : owes ? <><div className="num mt-0.5 text-[22px] font-medium leading-tight">{inr(st!.unpaid_paise)}</div><div className={cn("text-[12px]", ds!.cls)}>{ds!.label} · {shortDate(st!.due_date)}</div></>
-              : <><div className="mt-0.5 flex items-center gap-1 text-[22px] font-medium leading-tight text-positive"><CheckCircle size={18} weight="bold" aria-hidden />Nothing due</div><div className="text-[12px] text-muted">{ds?.label === "Paid" ? "Paid in full" : "Confirmed by statement"}</div></>}
+            {!verified && !owes ? <><div className="mt-0.5 text-[22px] font-medium leading-tight text-unverified">Unknown</div><div className="text-[12px] text-attention">Upload a statement</div></>
+              : owes ? <><div className="num mt-0.5 text-[22px] font-semibold leading-tight">{inr(st!.unpaid_paise)}</div><div className={cn("text-[12px] font-medium", ds!.cls)}>{ds!.label} · <span className="font-normal">{shortDate(st!.due_date)}</span></div></>
+              : <><div className="mt-0.5 flex items-center gap-1 text-[22px] font-medium leading-tight text-positive"><CheckCircle size={18} weight="bold" aria-hidden />Nothing due</div><div className="text-[12px] text-secondary">{ds?.label === "Paid" ? "Paid in full" : "Confirmed by statement"}</div></>}
           </div>
         </div>
 
         {hasLimit ? (
           <div className="mt-3.5">
             <div className="h-1 w-full bg-tint" role="progressbar" aria-label="Utilisation" aria-valuenow={Math.round(u * 100)} aria-valuemin={0} aria-valuemax={100}><div className={cn("h-full", fill[tone(u)])} style={{ width: `${Math.min(u, 1) * 100}%` }} /></div>
-            <div className="num mt-1.5 flex justify-between text-[12px] text-muted"><span>{(u * 100).toFixed(1)}% {shared ? "of shared limit" : "utilised"}</span><span><span className="text-ink">{inr(c.available_paise ?? 0)}</span> available of {inr(c.limit_paise!)}</span></div>
+            <div className="num mt-1.5 flex justify-between text-[12px] text-muted"><span><span className={cn("font-medium", text[tone(u)])}>{(u * 100).toFixed(1)}%</span> {shared ? "of shared limit" : "utilised"}</span><span><span className="text-ink">{inr(c.available_paise ?? 0)}</span> available of {inr(c.limit_paise!)}</span></div>
           </div>
         ) : <div className="mt-3.5 text-[12px] text-muted">No limit set: add one to see utilisation.</div>}
 
