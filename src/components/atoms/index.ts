@@ -8,3 +8,4 @@ export * from "./icon-tile";
 export * from "./input";
 export * from "./select";
 export * from "./bank-logo";
+export * from "./rupee-input";
