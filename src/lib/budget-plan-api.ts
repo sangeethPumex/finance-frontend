@@ -1,5 +1,5 @@
 import { api, type Category } from "@/lib/api";
-import { lineBody, type Household, type Line, type Plan, type PlanDetail, type PlanRow } from "@/lib/budget-plan";
+import { lineBody, type Actuals, type Household, type Line, type Plan, type PlanDetail, type PlanRow, type Revision, type Status } from "@/lib/budget-plan";
 
 /** The server answers 404 "not found" for a household or plan that does not exist yet; here that is an ordinary empty answer. */
 async function orNull<T>(p: Promise<T>): Promise<T | null> {
@@ -18,6 +18,11 @@ export const createPlan = (month: string) => api<PlanDetail>("/budget/plans", { 
 export const autofillPlan = (month: string) => api<PlanDetail & { added: number }>(`/budget/plans/${month}/autofill`, { method: "POST" });
 export const patchPlan = (month: string, p: Pick<Plan, "income_a_paise" | "income_b_paise" | "buffer_paise" | "note">) => api<PlanDetail>(`/budget/plans/${month}`, { method: "PATCH", body: p });
 export const deletePlan = (month: string) => api<void>(`/budget/plans/${month}`, { method: "DELETE" });
+export const setStatus = (month: string, status: Status) => api<PlanDetail>(`/budget/plans/${month}/status`, { method: "PUT", body: { status } });
+export const listRevisions = (month: string) => api<Revision[]>(`/budget/plans/${month}/revisions`);
+/** Adds another month's lines to this month's plan, starting that plan if needed. */
+export const copyPlan = (month: string, from: string) => api<PlanDetail & { added: number }>(`/budget/plans/${month}/copy`, { method: "POST", body: { from } });
+export const getActuals = (month: string) => api<Actuals>(`/budget/plans/${month}/actuals`);
 export const addLine = (month: string, body: ReturnType<typeof lineBody>) => api<Line>(`/budget/plans/${month}/lines`, { method: "POST", body });
 export const putLine = (l: Line) => api<Line>(`/budget/lines/${l.id}`, { method: "PUT", body: lineBody(l) });
 export const deleteLine = (id: string) => api<void>(`/budget/lines/${id}`, { method: "DELETE" });

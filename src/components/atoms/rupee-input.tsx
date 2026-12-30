@@ -36,7 +36,7 @@ export function RupeeInput({ paise, onPaise, invalid, size = "sm", placeholder =
         onFocus={() => { focused.current = true; }}
         onBlur={() => { focused.current = false; if (!bad) setText(plain(paise)); }}
         onChange={(e) => change(e.target.value)}
-        className={cn(fieldClass(size, "outline", invalid || bad), "num w-full pl-6 text-right font-mono")} />
+        className={cn(fieldClass(size, "outline", invalid || bad), "num w-full pl-6 text-right font-mono disabled:bg-tint disabled:text-muted disabled:hover:border-line")} />
     </div>
   );
 }

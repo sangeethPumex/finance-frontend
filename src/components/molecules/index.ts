@@ -15,3 +15,4 @@ export * from "./modal";
 export * from "./skeleton";
 export * from "./calendar";
 export * from "./date-picker";
+export * from "./menu";

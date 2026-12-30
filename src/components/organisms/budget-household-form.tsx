@@ -40,7 +40,7 @@ export function BudgetHouseholdForm({ household, defaultA, pending, error, submi
         <Input value={d.name} maxLength={60} placeholder="Home" onChange={(e) => setD({ ...d, name: e.target.value })} />
       </FormField>
       {canShare && people.length > 0 && (
-        <FormField label="Share with" hint={`They can see and edit this budget planner as ${d.b.trim() || "partner B"}. Nothing else of yours is shared.`}>
+        <FormField label="Share with" hint={`They can see and edit this budget planner as ${d.b.trim() || "partner B"}, including totals of what you spent in each category. Your transactions and other pages stay private.`}>
           <Select value={d.bUser == null ? "" : String(d.bUser)} aria-label="Share with" onChange={(e) => setD({ ...d, bUser: e.target.value ? Number(e.target.value) : null })}>
             <option value="">Nobody</option>
             {people.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}

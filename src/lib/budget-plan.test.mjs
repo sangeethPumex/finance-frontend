@@ -1,6 +1,6 @@
 // Run: node --experimental-strip-types src/lib/budget-plan.test.mjs   (the same cases as ledger-api's budgetplan/model_test.go)
 import assert from "node:assert/strict";
-import { aShare, currentMonth, effectiveIn, fill, isMonth, lineBody, lineProblem, monthLabel, shiftMonth, split } from "./budget-plan.ts";
+import { amountPatch, aShare, breakdown, compare, compareTotals, concerns, csvCell, currentMonth, frequency, hasEnded, percent, planCSV, effectiveIn, fill, isMonth, lineBody, lineProblem, monthLabel, shiftMonth, split } from "./budget-plan.ts";
 
 const line = (o) => ({ id: "x", position: 0, name: "L", bucket: "flexible", category_id: null, owner: "shared", split_mode: "equal", split_a_bp: 5000,
   amount_type: "fixed", amount_paise: 0, low_paise: null, high_paise: null, start_paise: null, settles_month: null, ends_month: null, on_card: false, note: "", ...o });
@@ -85,4 +85,48 @@ assert.equal(shiftMonth("2027-01", 14), "2028-03");
 assert.equal(monthLabel("2027-01"), "January 2027");
 assert.equal(currentMonth(new Date("2026-12-31T20:00:00Z")), "2027-01"); // already 1:30am on 1 Jan in India
 assert.equal(currentMonth(new Date("2026-12-26T10:00:00Z")), "2026-12");
+// Per person: the two breakdowns add up to the household's, which matches the server's summary
+const filled = fill(plan2, lines.map((l, i) => ({ ...l, id: String(i) })));
+const [h, pa, pb] = ["household", "a", "b"].map((w) => breakdown(plan2, filled.rows, w));
+assert.equal(h.remaining, filled.summary.expected_extra_paise);
+assert.equal(h.safe, filled.summary.safe_extra_paise);
+assert.equal(h.committed, filled.summary.committed_paise);
+for (const k of ["income", "committed", "spending", "investment", "allocated", "remaining", "safe"]) assert.equal(pa[k] + pb[k], h[k], k);
+assert.ok(concerns(lines[0], "b") && concerns(lines[4], "b") && !concerns(lines[4], "a"));
+assert.equal(percent(63220, 114920), 55);
+assert.equal(percent(1, 0), 0);
+
+// Quick edit changes the figure the month uses, and keeps the line valid
+assert.deepEqual(amountPatch(line({}), "2027-01", 5), { amount_paise: 5 });
+assert.deepEqual(amountPatch(wedding, "2027-01", 5), { start_paise: 5 });
+assert.deepEqual(amountPatch(wedding, "2027-02", 5), { amount_paise: 5 });
+assert.equal(lineProblem({ ...card, ...amountPatch(card, "2027-01", 9000000) }), "");
+assert.equal(lineProblem({ ...card, ...amountPatch(card, "2027-01", 1) }), "");
+assert.ok(hasEnded(ends, "2027-02") && !hasEnded(ends, "2027-01"));
+assert.equal(frequency(ends), "Until January 2027");
+
+// Plan against actual: by category, pools for wedding and SIPs, card bills apart, nothing spent is lost or counted twice
+const cmpRows = fill(plan, [
+  line({ id: "1", name: "Groceries", bucket: "essential", category_id: "g", amount_paise: 600000 }),
+  line({ id: "2", name: "Top-up", bucket: "essential", category_id: "g", amount_paise: 100000 }),
+  line({ id: "3", name: "Car loan", bucket: "commitment", amount_paise: 1170000 }),
+  line({ id: "4", name: "SIP", bucket: "investment", amount_paise: 1500000 }),
+  line({ id: "5", name: "Statement", bucket: "card_dues", amount_paise: 900000 }),
+]).rows;
+const actuals = { month: "2027-01", card_bills_paise: 800000, categories: [
+  { category_id: "g", name: "Groceries", kind: "spend", paise: 420000 },
+  { category_id: "g", name: "Groceries", kind: "wedding", paise: 7000 },
+  { category_id: "m", name: "Mutual funds", kind: "investment", paise: 1500000 },
+  { category_id: null, name: "", kind: "spend", paise: 5000 },
+] };
+const cmp = compare(cmpRows, actuals, new Map([["g", "Groceries"]]));
+const by = Object.fromEntries(cmp.map((r) => [r.key, [r.planned, r.actual]]));
+assert.deepEqual(by, { "cat:g": [700000, 420000], "line:3": [1170000, null], investments: [1500000, 1500000], cards: [900000, 800000], wedding: [0, 7000], "cat:none": [0, 5000] });
+assert.deepEqual(compareTotals(cmp), { planned: 3100000, actual: 2732000, variance: 368000, untracked: 1170000 });
+
+// CSV: quoted where needed, and formulas disarmed
+assert.equal(csvCell('a,"b"'), '"a,""b"""');
+assert.equal(csvCell("=SUM(A1)"), "'=SUM(A1)");
+assert.equal(csvCell(-5), "-5");
+assert.equal(planCSV(cmpRows.slice(0, 1), ["S", "P"], new Map([["g", "Groceries"]])).split("\r\n")[1], "Groceries,Essentials,Groceries,Shared,Monthly,Bank account,6000,3000,3000,");
 console.log("budget-plan ok");

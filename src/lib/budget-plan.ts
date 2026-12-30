@@ -9,7 +9,8 @@ export type AmountType = "fixed" | "estimated" | "tapering" | "ends";
 export type Range = { low_paise: number; expected_paise: number; high_paise: number };
 export type Member = { slot: "a" | "b"; name: string; linked_user_id: number | null; income_paise: number };
 export type Household = { id: string; name: string; default_split: SplitMode; default_split_a_bp: number; members: Member[]; shared_with_me: boolean };
-export type Plan = { id: string; household_id: string; month: string; income_a_paise: number; income_b_paise: number; buffer_paise: number; note: string };
+export type Status = "draft" | "finalised" | "closed";
+export type Plan = { id: string; household_id: string; month: string; income_a_paise: number; income_b_paise: number; buffer_paise: number; note: string; status: Status };
 export type Line = {
   id: string; position: number; name: string; bucket: Bucket; category_id: string | null; owner: Owner; split_mode: SplitMode; split_a_bp: number;
   amount_type: AmountType; amount_paise: number; low_paise: number | null; high_paise: number | null; start_paise: number | null;
@@ -22,6 +23,10 @@ export type Summary = {
 };
 export type PlanDetail = { plan: Plan; household: Household; lines: Line[]; summary: Summary };
 export type PlanRow = { id: string; month: string; income_paise: number; lines: number; buffer_paise: number };
+/** The plan as it stood when its status changed. The first "finalised" one is the baseline. */
+export type Revision = { id: string; event: "finalised" | "reopened" | "closed"; created_at: string; snapshot: { income_a_paise: number; income_b_paise: number; buffer_paise: number; lines: Line[]; summary: Summary } };
+export type ActualKind = "spend" | "investment" | "wedding";
+export type Actuals = { month: string; categories: { category_id: string | null; name: string; kind: ActualKind; paise: number }[]; card_bills_paise: number };
 
 export const MAX_PAISE = 10_000_000_000; // ₹10 crore, the server's cap
 export const MAX_LINES = 200;
@@ -74,7 +79,7 @@ export function aShare(l: Line, p: Pick<Plan, "income_a_paise" | "income_b_paise
 }
 
 /** One line with its figures worked out for the plan's month. */
-export type Row = { line: Line; range: Range; shareA: number; shareB: number };
+export type Row = { line: Line; month: string; range: Range; shareA: number; shareB: number };
 
 /** Every line worked out for the plan's month, and the plan's totals. Committed is commitments and card dues; investments are kept apart from spending. */
 export function fill(p: Plan, lines: Line[]): { rows: Row[]; summary: Summary } {
@@ -93,7 +98,7 @@ export function fill(p: Plan, lines: Line[]): { rows: Row[]; summary: Summary } 
     if (line.bucket === "commitment" || line.bucket === "card_dues") s.committed_paise += range.expected_paise;
     else if (line.bucket === "investment") s.investment_paise += range.expected_paise;
     else s.spending_paise += range.expected_paise;
-    return { line, range, shareA, shareB };
+    return { line, month: p.month, range, shareA, shareB };
   });
   s.a_out_paise += Math.trunc(p.buffer_paise / 2);
   s.b_out_paise += p.buffer_paise - Math.trunc(p.buffer_paise / 2);
@@ -153,4 +158,122 @@ export function shiftMonth(m: string, n: number): string {
 export function monthLabel(m: string): string {
   const [y, mo] = m.split("-").map(Number);
   return new Date(Date.UTC(y, mo - 1, 1)).toLocaleDateString("en-IN", { month: "long", year: "numeric", timeZone: "UTC" });
+}
+
+// ---- views -------------------------------------------------------------------------------------------------------------------------
+/** Whose figures are on screen: the household, or one partner's share of it. */
+export type Who = "household" | "a" | "b";
+export type Breakdown = { income: number; committed: number; spending: number; investment: number; buffer: number; allocated: number; remaining: number; safe: number };
+
+/** A row's amount as one person sees it: their share of the expected figure. */
+export const shareOf = (r: Row, who: Who) => (who === "a" ? r.shareA : who === "b" ? r.shareB : r.range.expected_paise);
+/** The lines that concern a person: their own and the shared ones. */
+export const concerns = (l: Line, who: Who) => who === "household" || l.owner === "shared" || l.owner === who;
+
+/** The month's totals for the household or one partner. "spending" includes the buffer; "safe" is what is left if every estimate comes in high. */
+export function breakdown(p: Plan, rows: Row[], who: Who): Breakdown {
+  const [bufA, bufB] = [Math.trunc(p.buffer_paise / 2), p.buffer_paise - Math.trunc(p.buffer_paise / 2)];
+  const buffer = who === "a" ? bufA : who === "b" ? bufB : p.buffer_paise;
+  const income = who === "a" ? p.income_a_paise : who === "b" ? p.income_b_paise : p.income_a_paise + p.income_b_paise;
+  let committed = 0, investment = 0, spending = buffer, high = buffer;
+  for (const r of rows) {
+    const v = shareOf(r, who);
+    high += who === "household" ? r.range.high_paise : split(r.range.high_paise, aShare(r.line, p))[who === "a" ? 0 : 1];
+    if (r.line.bucket === "commitment" || r.line.bucket === "card_dues") committed += v;
+    else if (r.line.bucket === "investment") investment += v;
+    else spending += v;
+  }
+  const allocated = committed + spending + investment;
+  return { income, committed, spending, investment, buffer, allocated, remaining: income - allocated, safe: income - high };
+}
+
+/** Part of a whole as a whole percentage; 0 when there is no whole. */
+export const percent = (part: number, whole: number) => (whole > 0 ? Math.round((part / whole) * 100) : 0);
+
+/** How often and how steadily a line is paid. */
+export function frequency(l: Line): string {
+  if (l.amount_type === "estimated") return "Variable";
+  if (l.amount_type === "tapering") return "Tapering";
+  if (l.amount_type === "ends") return l.ends_month ? `Until ${monthLabel(l.ends_month)}` : "Ending";
+  return "Monthly";
+}
+
+/** A line that has ended by this month is worth nothing, so there is no amount to quick-edit. */
+export const hasEnded = (l: Line, month: string) => l.amount_type === "ends" && l.ends_month != null && month > l.ends_month;
+
+/** What typing a new amount for this month changes: the figure that month uses, with an estimate's range widened to hold it. */
+export function amountPatch(l: Line, month: string, value: number): Partial<Line> {
+  if (l.amount_type === "tapering" && l.settles_month != null && month < l.settles_month) return { start_paise: value };
+  if (l.amount_type === "estimated") return { amount_paise: value, low_paise: Math.min(l.low_paise ?? value, value), high_paise: Math.max(l.high_paise ?? value, value) };
+  return { amount_paise: value };
+}
+
+// ---- plan against actual -----------------------------------------------------------------------------------------------------------
+export type CompareGroup = "spending" | "wedding" | "investment" | "cards";
+/** One comparison. actual is null when nothing recorded can be matched to it (a line with no category). */
+export type CompareRow = { key: string; group: CompareGroup; label: string; planned: number; actual: number | null; categoryId: string | null };
+
+const UNCATEGORISED = "Uncategorised";
+
+/**
+ * Lines and recorded spending side by side. Lines are matched by category; wedding and uncategorised investment lines are pooled
+ * against wedding spending and other investing. Card bill payments stand alone, since the purchases they pay for are already counted
+ * by category. Every rupee spent lands in exactly one row. The buffer is not a row: nothing recorded belongs to it.
+ */
+export function compare(rows: Row[], actuals: Actuals, catNames: Map<string, string>): CompareRow[] {
+  const out = new Map<string, CompareRow>();
+  const at = (key: string, group: CompareGroup, label: string, categoryId: string | null, tracked: boolean) => {
+    let r = out.get(key);
+    if (!r) out.set(key, (r = { key, group, label, planned: 0, actual: tracked ? 0 : null, categoryId }));
+    return r;
+  };
+  for (const { line: l, range } of rows) {
+    const v = range.expected_paise;
+    if (l.bucket === "card_dues") at("cards", "cards", "Card bill payments", null, true).planned += v;
+    else if (l.bucket === "wedding") at("wedding", "wedding", "Wedding", null, true).planned += v;
+    else {
+      const group: CompareGroup = l.bucket === "investment" ? "investment" : "spending";
+      if (l.category_id) at(`cat:${l.category_id}`, group, catNames.get(l.category_id) ?? l.name, l.category_id, true).planned += v;
+      else if (group === "investment") at("investments", group, "Investments", null, true).planned += v;
+      else at(`line:${l.id}`, group, l.name, null, false).planned += v;
+    }
+  }
+  for (const c of actuals.categories) {
+    const matched = c.category_id ? out.get(`cat:${c.category_id}`) : undefined;
+    const r = c.kind === "wedding" ? at("wedding", "wedding", "Wedding", null, true)
+      : matched ?? (c.kind === "investment" ? at("investments", "investment", "Investments", null, true)
+        : at(`cat:${c.category_id ?? "none"}`, "spending", c.name || UNCATEGORISED, c.category_id, true));
+    r.actual = (r.actual ?? 0) + c.paise;
+  }
+  if (actuals.card_bills_paise > 0) { const r = at("cards", "cards", "Card bill payments", null, true); r.actual = (r.actual ?? 0) + actuals.card_bills_paise; }
+  return [...out.values()].sort((x, y) => y.planned - x.planned || (y.actual ?? 0) - (x.actual ?? 0));
+}
+
+/** Totals over the rows that can be compared; lines that cannot are summed apart. variance is positive when under plan. */
+export function compareTotals(rows: CompareRow[]) {
+  let planned = 0, actual = 0, untracked = 0;
+  for (const r of rows) {
+    if (r.actual === null) untracked += r.planned;
+    else { planned += r.planned; actual += r.actual; }
+  }
+  return { planned, actual, variance: planned - actual, untracked };
+}
+
+// ---- export ------------------------------------------------------------------------------------------------------------------------
+/** A CSV cell. Text that a spreadsheet would run as a formula is prefixed with a quote mark. */
+export function csvCell(v: string | number): string {
+  let s = String(v);
+  if (typeof v === "string" && /^[=+\-@\t\r]/.test(s)) s = `'${s}`;
+  return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+}
+
+/** The plan as CSV, amounts in rupees. */
+export function planCSV(rows: Row[], names: [string, string], catNames: Map<string, string>): string {
+  const head = ["Item", "Group", "Category", "Owner", "Frequency", "Paid by", "Planned", `${names[0]} share`, `${names[1]} share`, "Note"];
+  const body = rows.map(({ line: l, range, shareA, shareB }) => [
+    l.name, BUCKETS.find((b) => b.key === l.bucket)!.label, (l.category_id && catNames.get(l.category_id)) || "",
+    l.owner === "shared" ? "Shared" : names[l.owner === "a" ? 0 : 1], frequency(l), l.on_card ? "Card" : "Bank account",
+    range.expected_paise / 100, shareA / 100, shareB / 100, l.note,
+  ]);
+  return [head, ...body].map((r) => r.map(csvCell).join(",")).join("\r\n");
 }
