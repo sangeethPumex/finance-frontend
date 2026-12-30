@@ -8,7 +8,7 @@ export type AmountType = "fixed" | "estimated" | "tapering" | "ends";
 
 export type Range = { low_paise: number; expected_paise: number; high_paise: number };
 export type Member = { slot: "a" | "b"; name: string; linked_user_id: number | null; income_paise: number };
-export type Household = { id: string; name: string; default_split: SplitMode; default_split_a_bp: number; members: Member[] };
+export type Household = { id: string; name: string; default_split: SplitMode; default_split_a_bp: number; members: Member[]; shared_with_me: boolean };
 export type Plan = { id: string; household_id: string; month: string; income_a_paise: number; income_b_paise: number; buffer_paise: number; note: string };
 export type Line = {
   id: string; position: number; name: string; bucket: Bucket; category_id: string | null; owner: Owner; split_mode: SplitMode; split_a_bp: number;

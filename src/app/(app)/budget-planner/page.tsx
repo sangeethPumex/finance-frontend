@@ -1,13 +1,13 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { CaretLeft, CaretRight, PencilSimple, Trash, UsersThree } from "@phosphor-icons/react";
+import { CaretLeft, CaretRight, MagicWand, PencilSimple, Trash, UsersThree } from "@phosphor-icons/react";
 import { toast } from "sonner";
 import { Badge, Button, RupeeInput } from "@/components/atoms";
 import { Card, EmptyState, FormField, Modal, PanelSkeleton, StatSkeleton } from "@/components/molecules";
 import { BudgetHouseholdForm, BudgetLines, BudgetSummary, useDialogs, type HouseholdDraft } from "@/components/organisms";
 import { PageLayout } from "@/components/templates";
-import { useCategories } from "@/lib/api";
+import type { Category } from "@/lib/api";
 import { currentMonth, fill, lineBody, lineProblem, monthLabel, shiftMonth, type Bucket, type Household, type Line, type Plan, type PlanDetail } from "@/lib/budget-plan";
 import * as server from "@/lib/budget-plan-api";
 
@@ -44,7 +44,7 @@ export default function BudgetPlanner() {
       const link = (slot: "a" | "b") => keep.find((m) => m.slot === slot)?.linked_user_id ?? null;
       setHousehold(await server.saveHousehold({
         name: d.name, default_split: household?.default_split ?? "equal", default_split_a_bp: household?.default_split_a_bp ?? 5000,
-        members: [{ slot: "a", name: d.a, linked_user_id: link("a"), income_paise: d.incomeA }, { slot: "b", name: d.b, linked_user_id: link("b"), income_paise: d.incomeB }],
+        members: [{ slot: "a", name: d.a, linked_user_id: link("a"), income_paise: d.incomeA }, { slot: "b", name: d.b, linked_user_id: d.bUser, income_paise: d.incomeB }],
       }));
       setEditing(false);
     } catch (e) { setFormError(e); } finally { setSaving(false); }
@@ -52,7 +52,11 @@ export default function BudgetPlanner() {
   const start = async () => {
     if (!month) return;
     setSaving(true);
-    try { setDetail(await server.createPlan(month)); } catch (e) { toast.error(msg(e)); } finally { setSaving(false); }
+    try {
+      const created = await server.createPlan(month);
+      // The plan exists from here on, so a failed auto-fill still opens it; the button inside tries again.
+      setDetail(await server.autofillPlan(month).catch((e) => { toast.error(msg(e)); return created; }));
+    } catch (e) { toast.error(msg(e)); } finally { setSaving(false); }
   };
 
   const title = "Budget planner";
@@ -74,7 +78,7 @@ export default function BudgetPlanner() {
 
   const [a, b] = names(household);
   return (
-    <PageLayout title={title} icon={UsersThree} description={description} error={error}
+    <PageLayout title={title} icon={UsersThree} description={household.shared_with_me ? `Shared with you. ${description}` : description} error={error}
       action={<Button variant="ghost" icon={PencilSimple} onClick={() => setEditing(true)}>{a} & {b}</Button>}>
       {editing && (
         <Modal title="Household" subtitle="Names and usual incomes" icon={UsersThree} onClose={() => setEditing(false)}>
@@ -87,7 +91,7 @@ export default function BudgetPlanner() {
         : detail === null ? (
           <div className="border border-line bg-surface">
             <EmptyState icon={UsersThree} action={<Button onClick={start} loading={saving}>Start {monthLabel(month)}</Button>}>
-              No plan for {monthLabel(month)} yet. It starts with your usual incomes and no lines.
+              No plan for {monthLabel(month)} yet. It starts with your usual incomes, and lines filled in from your loans, mandates, card statements, SIPs and recent spending.
             </EmptyState>
           </div>
         ) : <PlanEditor key={`${month}-${detail.plan.id}`} month={month} initial={detail} household={household} onGone={() => setDetail(null)} />}
@@ -115,10 +119,12 @@ type Job = () => Promise<unknown>;
  */
 function PlanEditor({ month, initial, household, onGone }: { month: string; initial: PlanDetail; household: Household; onGone: () => void }) {
   const dialogs = useDialogs();
-  const cats = useCategories();
+  const [cats, setCats] = useState<Category[]>([]);
+  useEffect(() => { server.listCategories().then(setCats, (e) => toast.error(msg(e))); }, []);
   const [plan, setPlan] = useState<Plan>(initial.plan);
   const [lines, setLines] = useState<Line[]>(initial.lines);
   const [adding, setAdding] = useState(false);
+  const [filling, setFilling] = useState(false);
   const [unsaved, setUnsaved] = useState<Set<string>>(new Set());
   const [failed, setFailed] = useState<string | null>(null);
   const [nm0, nm1] = names(household);
@@ -180,6 +186,17 @@ function PlanEditor({ month, initial, household, onGone }: { month: string; init
     setLines((ls) => ls.filter((x) => x.id !== l.id));
     run(`line:${l.id}`, () => server.deleteLine(l.id));
   };
+  const autofill = async () => {
+    setFilling(true);
+    try {
+      flush();
+      await Promise.allSettled([...tails.current.values()]); // save typed changes first, so the reply includes them
+      const d = await server.autofillPlan(month);
+      // Keep the local copy of lines you already have: you may have typed in one while this ran.
+      setLines((ls) => [...ls, ...d.lines.filter((n) => !ls.some((l) => l.id === n.id))]);
+      toast.success(d.added ? `Added ${d.added} line${d.added > 1 ? "s" : ""}` : "Nothing new to add");
+    } catch (e) { toast.error(msg(e)); } finally { setFilling(false); }
+  };
   const removePlan = async () => {
     if (!(await dialogs.confirm({ title: `Delete the ${monthLabel(month)} plan?`, message: "All its lines are removed too. This cannot be undone.", confirmLabel: "Delete plan", tone: "danger" }))) return;
     for (const { t } of timers.current.values()) clearTimeout(t);
@@ -197,7 +214,10 @@ function PlanEditor({ month, initial, household, onGone }: { month: string; init
     <div className="space-y-6">
       <div className="flex items-center justify-between gap-3">
         <Badge variant={status.tone} role="status" aria-live="polite">{status.text}</Badge>
-        <Button variant="quiet" size="sm" icon={Trash} onClick={removePlan} className="hover:text-loss">Delete plan</Button>
+        <div className="flex items-center gap-2">
+          <Button variant="ghost" size="sm" icon={MagicWand} onClick={autofill} loading={filling}>Auto-fill</Button>
+          <Button variant="quiet" size="sm" icon={Trash} onClick={removePlan} className="hover:text-loss">Delete plan</Button>
+        </div>
       </div>
 
       <BudgetSummary s={summary} a={nm0} b={nm1} />
@@ -212,7 +232,7 @@ function PlanEditor({ month, initial, household, onGone }: { month: string; init
         </div>
       </Card>
 
-      <BudgetLines rows={rows} names={[nm0, nm1]} cats={cats.data ?? []} adding={adding} onEdit={editLine} onDelete={removeLine} onAdd={addLine} />
+      <BudgetLines rows={rows} names={[nm0, nm1]} cats={cats} adding={adding} onEdit={editLine} onDelete={removeLine} onAdd={addLine} />
     </div>
   );
 }
