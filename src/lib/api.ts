@@ -179,10 +179,13 @@ export const useTransactionsPage = (f: TxnFilter, page: number, limit = 50, sort
     placeholderData: (prev) => prev, // keep the old rows while the next page or a typed search loads
   });
 
+/** Queries holding figures that new transactions change. The charts read daily rows, so they are listed too. */
+export const LIVE_KEYS = ["transactions", "summary", "budgets", "dashboard", "insights", "accounts", "account", "cards", "copilot", "networth", "daily-spend", "patterns", "snapshots"];
+
 /** What a vendor or category change can alter: names and categories show on transactions, and spend totals follow categories. */
-export const NAME_KEYS = ["vendors", "categories", "transactions", "summary", "budgets", "dashboard", "insights", "accounts", "copilot"];
-/** What a change to one transaction can alter (not balances: a category never moves money). */
-export const TXN_KEYS = ["transactions", "summary", "budgets", "dashboard", "insights", "account", "cards", "copilot"];
+export const NAME_KEYS = ["vendors", "categories", "transactions", "summary", "budgets", "dashboard", "insights", "accounts", "copilot", "networth", "daily-spend", "patterns", "snapshots"];
+/** What a change to one transaction can alter: it may also delete it or change its type, so balances and charts too. */
+export const TXN_KEYS = LIVE_KEYS;
 
 /**
  * Runs a write, then refetches what it can have changed. keys are query-key prefixes; leave them out to refetch everything (accounts

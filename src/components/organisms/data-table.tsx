@@ -31,7 +31,11 @@ export function DataTable<T>({ columns, rows, rowKey, loading, emptyText = "Noth
   const [title, ...rest] = columns;
   const actions = rest.filter((c) => !c.header);
   const fields = rest.filter((c) => c.header);
-  const click = (r: T) => onRowClick && ((e: React.MouseEvent) => { if (!(e.target as HTMLElement).closest("button, a, select, input, label, textarea")) onRowClick(r); });
+  // React also delivers clicks from portals (a dropdown's option list lives on <body>), so ignore anything outside the row's own DOM.
+  const click = (r: T) => onRowClick && ((e: React.MouseEvent) => {
+    const el = e.target as HTMLElement;
+    if (e.currentTarget.contains(el) && !el.closest("button, a, select, input, label, textarea")) onRowClick(r);
+  });
   return (
     <>
       {/* Phone: one card per row; the first column is the title, header-less columns are actions. */}

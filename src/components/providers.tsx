@@ -5,6 +5,7 @@ import { IconContext } from "@phosphor-icons/react";
 import { QueryClient, QueryClientProvider, useIsFetching, useIsMutating } from "@tanstack/react-query";
 import { Toaster } from "sonner";
 import { DialogProvider } from "./organisms/dialogs";
+import { LIVE_KEYS } from "@/lib/api";
 import { MAX_AGE, persistQueries } from "@/lib/query-cache";
 
 /** Thin indeterminate bar at the top while any request is in flight;. */
@@ -19,7 +20,12 @@ function TopLoader() {
 }
 
 export function Providers({ children }: { children: React.ReactNode }) {
-  const [client] = useState(() => new QueryClient({ defaultOptions: { queries: { staleTime: 15_000, gcTime: MAX_AGE, retry: 1, refetchOnWindowFocus: false } } }));
+  const [client] = useState(() => {
+    const c = new QueryClient({ defaultOptions: { queries: { staleTime: 15_000, gcTime: MAX_AGE, retry: 1, refetchOnWindowFocus: false } } });
+    // Transactions arrive by SMS while the app is open: money figures refetch on coming back to it and every minute while it is in view.
+    for (const key of LIVE_KEYS) c.setQueryDefaults([key], { refetchOnWindowFocus: true, refetchInterval: 60_000 });
+    return c;
+  });
   // After mount, so server and client render the same first frame.
   useEffect(() => persistQueries(client), [client]);
   return (
