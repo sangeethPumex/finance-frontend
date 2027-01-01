@@ -4,7 +4,7 @@ import { useState } from "react";
 import { PencilSimple, Trash } from "@phosphor-icons/react";
 import { cn } from "@/lib/cn";
 import { inr } from "@/lib/money";
-import { BUCKETS, frequency, lineProblem, percent, type Line, type Row } from "@/lib/budget-plan";
+import { BUCKETS, accountLabel, frequency, lineProblem, percent, vendorPatch, type Account, type Line, type Row, type Vendor } from "@/lib/budget-plan";
 import type { Category } from "@/lib/api";
 import { Button, Input, RupeeInput, Select } from "../atoms";
 import { Drawer, FormField, SectionTitle } from "../molecules";
@@ -21,7 +21,7 @@ const AMOUNT_LABEL = { fixed: "Amount", estimated: "Expected", tapering: "Normal
 const SPLIT_LABEL = { equal: "50 / 50", income: "By income", custom: "Custom %" } as const;
 
 /** Every setting of one line. Each change is saved by the planner as it is made. */
-function LineForm({ line: l, names, cats, onEdit }: { line: Line; names: [string, string]; cats: Category[]; onEdit: (patch: Partial<Line>) => void }) {
+function LineForm({ line: l, names, cats, vendors, accounts, onEdit }: { line: Line; names: [string, string]; cats: Category[]; vendors: Vendor[]; accounts: Account[]; onEdit: (patch: Partial<Line>) => void }) {
   const problem = lineProblem(l);
   return (
     <div className="grid grid-cols-2 gap-x-3 gap-y-4">
@@ -67,6 +67,18 @@ function LineForm({ line: l, names, cats, onEdit }: { line: Line; names: [string
           {cats.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
         </Select>
       </FormField>
+      <FormField label="Vendor" hint="Who it goes to">
+        <Select searchable value={l.vendor_id ?? ""} aria-label="Vendor" onChange={(e) => onEdit(vendorPatch(l, vendors, e.target.value))}>
+          <option value="">No vendor</option>
+          {vendors.map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}
+        </Select>
+      </FormField>
+      <FormField label="Paid from">
+        <Select value={l.account_id ?? ""} aria-label="Paid from" onChange={(e) => onEdit({ account_id: e.target.value || null })}>
+          <option value="">Not assigned</option>
+          {accounts.map((a) => <option key={a.id} value={a.id}>{accountLabel(a)}</option>)}
+        </Select>
+      </FormField>
       <FormField label="Owner">
         <Select value={l.owner} aria-label="Owner" onChange={(e) => onEdit({ owner: e.target.value as Line["owner"] })}>
           <option value="shared">Shared</option>
@@ -101,8 +113,8 @@ function LineForm({ line: l, names, cats, onEdit }: { line: Line; names: [string
 }
 
 /** One allocation: what it is and who carries it, with everything editable behind "Edit allocation". */
-export function BudgetLineDrawer({ row, names, cats, readOnly, startEditing, original, onEdit, onDelete, onClose }: {
-  row: Row; names: [string, string]; cats: Category[]; readOnly: boolean; startEditing?: boolean;
+export function BudgetLineDrawer({ row, names, cats, vendors, accounts, readOnly, startEditing, original, onEdit, onDelete, onClose }: {
+  row: Row; names: [string, string]; cats: Category[]; vendors: Vendor[]; accounts: Account[]; readOnly: boolean; startEditing?: boolean;
   /** What the plan first finalised allowed for this line; undefined when there is no baseline or the line came later. */
   original?: number;
   onEdit: (patch: Partial<Line>) => void; onDelete: () => void; onClose: () => void;
@@ -111,9 +123,13 @@ export function BudgetLineDrawer({ row, names, cats, readOnly, startEditing, ori
   const l = row.line, problem = lineProblem(l), { range } = row;
   const group = BUCKETS.find((b) => b.key === l.bucket)!;
   const category = cats.find((c) => c.id === l.category_id)?.name;
+  const vendor = vendors.find((v) => v.id === l.vendor_id)?.name;
+  const account = accounts.find((a) => a.id === l.account_id);
   const facts: [string, string][] = [
     ["Group", group.label],
     ["Category", category ?? "No category"],
+    ["Vendor", vendor ?? "No vendor"],
+    ["Paid from", account ? accountLabel(account) : "Not assigned"],
     ["Owner", l.owner === "shared" ? "Shared" : names[l.owner === "a" ? 0 : 1]],
     ...(l.owner === "shared" ? [["Split", l.split_mode === "custom" ? `${l.split_a_bp / 100} / ${100 - l.split_a_bp / 100}` : SPLIT_LABEL[l.split_mode]] as [string, string]] : []),
     ["Frequency", frequency(l)],
@@ -142,7 +158,7 @@ export function BudgetLineDrawer({ row, names, cats, readOnly, startEditing, ori
       <div className="mt-6 border-t border-line pt-4">
         {editing && !readOnly ? (
           <>
-            <LineForm line={l} names={names} cats={cats} onEdit={onEdit} />
+            <LineForm line={l} names={names} cats={cats} vendors={vendors} accounts={accounts} onEdit={onEdit} />
             <div className="mt-6 flex flex-wrap justify-between gap-2">
               <Button onClick={() => setEditing(false)}>Done</Button>
               <Button variant="quiet" icon={Trash} onClick={onDelete} className="hover:text-loss">Delete</Button>

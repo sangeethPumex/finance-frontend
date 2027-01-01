@@ -4,21 +4,21 @@ import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { CaretDown, CaretRight, CaretUp, Columns, Plus, Trash } from "@phosphor-icons/react";
 import { cn } from "@/lib/cn";
 import { inr } from "@/lib/money";
-import { BUCKETS, amountPatch, concerns, frequency, hasEnded, lineProblem, shareOf, type Bucket, type Line, type Row, type Who } from "@/lib/budget-plan";
+import { BUCKETS, amountPatch, concerns, accountLabel, frequency, hasEnded, lineProblem, shareOf, vendorPatch, type Account, type Bucket, type Line, type Row, type Vendor, type Who } from "@/lib/budget-plan";
 import type { Category } from "@/lib/api";
 import { Button, Input, RupeeInput, Select } from "../atoms";
 import { EmptyState, Menu, Tabs } from "../molecules";
 
-type ColKey = "name" | "owner" | "frequency" | "group" | "category" | "payment" | "original" | "planned";
+type ColKey = "name" | "owner" | "frequency" | "group" | "category" | "vendor" | "account" | "payment" | "original" | "planned";
 type Layout = "grouped" | "sheet";
 type Cell = { id: string; col: ColKey };
 
 const COLUMNS: { key: ColKey; label: string; right?: boolean }[] = [
   { key: "name", label: "Item" }, { key: "owner", label: "Owner" }, { key: "frequency", label: "Frequency" }, { key: "group", label: "Group" },
-  { key: "category", label: "Category" }, { key: "payment", label: "Paid by" }, { key: "original", label: "First finalised", right: true }, { key: "planned", label: "Planned", right: true },
+  { key: "category", label: "Category" }, { key: "vendor", label: "Vendor" }, { key: "account", label: "Paid from" }, { key: "payment", label: "Paid by" }, { key: "original", label: "First finalised", right: true }, { key: "planned", label: "Planned", right: true },
 ];
-const EDITABLE = new Set<ColKey>(["name", "owner", "group", "category", "planned"]);
-const HIDDEN_AT_FIRST: ColKey[] = ["category", "payment", "original"];
+const EDITABLE = new Set<ColKey>(["name", "owner", "group", "category", "vendor", "account", "planned"]);
+const HIDDEN_AT_FIRST: ColKey[] = ["payment", "original"];
 const STORE = "budget.hiddenColumns";
 
 /** The columns a person has turned off, remembered on this device. */
@@ -40,8 +40,8 @@ function useHidden() {
  * The plan as a ledger: compact rows that open a drawer, edited in place by double-click (or Enter), with arrow keys to move between
  * cells and Tab to carry on editing. Grouped shows collapsible groups; Spreadsheet is one flat, sortable list.
  */
-export function BudgetTable({ rows, names, cats, who, readOnly, baseline, full, onEdit, onOpen, onAdd, onDelete }: {
-  rows: Row[]; names: [string, string]; cats: Category[]; who: Who; readOnly: boolean; full: boolean;
+export function BudgetTable({ rows, names, cats, vendors, accounts, who, readOnly, baseline, full, onEdit, onOpen, onAdd, onDelete }: {
+  rows: Row[]; names: [string, string]; cats: Category[]; vendors: Vendor[]; accounts: Account[]; who: Who; readOnly: boolean; full: boolean;
   /** What each line was at first finalise, by line id; null before any. */
   baseline: Map<string, number> | null;
   onEdit: (id: string, patch: Partial<Line>) => void; onOpen: (id: string) => void; onAdd: (bucket?: Bucket) => void; onDelete: (lines: Line[]) => void;
@@ -59,6 +59,8 @@ export function BudgetTable({ rows, names, cats, who, readOnly, baseline, full, 
   useEffect(() => { if (readOnly) { setEditing(null); setPicked(new Set()); } }, [readOnly]);
 
   const catName = useMemo(() => new Map(cats.map((c) => [c.id, c.name])), [cats]);
+  const vendorName = useMemo(() => new Map(vendors.map((v) => [v.id, v.name])), [vendors]);
+  const accountName = useMemo(() => new Map(accounts.map((a) => [a.id, accountLabel(a)])), [accounts]);
   const ownerName = (o: Line["owner"]) => (o === "shared" ? "Shared" : names[o === "a" ? 0 : 1]);
   const groupOf = (b: Bucket) => BUCKETS.find((g) => g.key === b)!;
   const cols = COLUMNS.filter((c) => (c.key === "name" || c.key === "planned" || !hidden.has(c.key)) && (c.key !== "group" || layout === "sheet") && (c.key !== "original" || baseline));
@@ -70,6 +72,8 @@ export function BudgetTable({ rows, names, cats, who, readOnly, baseline, full, 
       case "frequency": return frequency(r.line);
       case "group": return BUCKETS.findIndex((g) => g.key === r.line.bucket);
       case "category": return (r.line.category_id && catName.get(r.line.category_id)) || "";
+      case "vendor": return (r.line.vendor_id && vendorName.get(r.line.vendor_id)) || "";
+      case "account": return (r.line.account_id && accountName.get(r.line.account_id)) || "";
       case "payment": return r.line.on_card ? "Card" : "Bank";
       case "original": return baseline?.get(r.line.id) ?? 0;
       case "planned": return shareOf(r, who);
@@ -289,7 +293,7 @@ export function BudgetTable({ rows, names, cats, who, readOnly, baseline, full, 
                             <td key={c.key} data-row={r.line.id} data-col={c.key} data-editing={on || undefined} tabIndex={on ? -1 : 0}
                               onKeyDown={(e) => onKey(e, r, c.key)} onDoubleClick={() => canEdit(r, c.key) && edit({ id: r.line.id, col: c.key })}
                               className={cn("px-3 focus:outline focus:outline-2 focus:-outline-offset-2 focus:outline-ink", c.right && "text-right", c.key === "name" ? "max-w-[18rem]" : "whitespace-nowrap", on && "p-1")}>
-                              {on ? <CellEditor row={r} col={c.key} names={names} cats={cats} onEdit={(p) => onEdit(r.line.id, p)} onLeave={(step) => leave(editing, step)} /> : show(r, c.key)}
+                              {on ? <CellEditor row={r} col={c.key} names={names} cats={cats} vendors={vendors} accounts={accounts} onEdit={(p) => onEdit(r.line.id, p)} onLeave={(step) => leave(editing, step)} /> : show(r, c.key)}
                             </td>
                           );
                         })}
@@ -318,8 +322,8 @@ export function BudgetTable({ rows, names, cats, who, readOnly, baseline, full, 
 }
 
 /** The field that replaces a cell while it is edited. Enter keeps and moves down, Tab keeps and moves along, Escape puts it back. */
-function CellEditor({ row, col, names, cats, onEdit, onLeave }: {
-  row: Row; col: ColKey; names: [string, string]; cats: Category[];
+function CellEditor({ row, col, names, cats, vendors, accounts, onEdit, onLeave }: {
+  row: Row; col: ColKey; names: [string, string]; cats: Category[]; vendors: Vendor[]; accounts: Account[];
   onEdit: (patch: Partial<Line>) => void; onLeave: (step?: "down" | "next" | "prev" | "stay") => void;
 }) {
   const l = row.line;
@@ -328,7 +332,7 @@ function CellEditor({ row, col, names, cats, onEdit, onLeave }: {
   const [paise, setPaise] = useState(start);
   const box = useRef<HTMLDivElement>(null);
   const done = useRef(false);
-  const list = col === "owner" || col === "group" || col === "category";
+  const list = col === "owner" || col === "group" || col === "category" || col === "vendor" || col === "account";
 
   useEffect(() => {
     const input = box.current?.querySelector("input:not([aria-hidden])") as HTMLInputElement | null;
@@ -381,6 +385,18 @@ function CellEditor({ row, col, names, cats, onEdit, onLeave }: {
         <Select size="sm" searchable value={l.category_id ?? ""} aria-label="Category" onChange={(e) => choose({ category_id: e.target.value || null })}>
           <option value="">No category</option>
           {cats.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+        </Select>
+      )}
+      {col === "vendor" && (
+        <Select size="sm" searchable value={l.vendor_id ?? ""} aria-label="Vendor" onChange={(e) => choose(vendorPatch(l, vendors, e.target.value))}>
+          <option value="">No vendor</option>
+          {vendors.map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}
+        </Select>
+      )}
+      {col === "account" && (
+        <Select size="sm" value={l.account_id ?? ""} aria-label="Paid from" onChange={(e) => choose({ account_id: e.target.value || null })}>
+          <option value="">Not assigned</option>
+          {accounts.map((a) => <option key={a.id} value={a.id}>{accountLabel(a)}</option>)}
         </Select>
       )}
     </div>

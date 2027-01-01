@@ -71,3 +71,4 @@ export * from "./budget-overview";
 export * from "./budget-table";
 export * from "./budget-line-drawer";
 export * from "./budget-actuals";
+export * from "./budget-flow";

@@ -1,9 +1,9 @@
 // Run: node --experimental-strip-types src/lib/budget-plan.test.mjs   (the same cases as ledger-api's budgetplan/model_test.go)
 import assert from "node:assert/strict";
-import { amountPatch, aShare, breakdown, compare, compareTotals, concerns, csvCell, currentMonth, frequency, hasEnded, percent, planCSV, effectiveIn, fill, isMonth, lineBody, lineProblem, monthLabel, shiftMonth, split } from "./budget-plan.ts";
+import { amountPatch, aShare, breakdown, compare, compareTotals, moneyFlow, vendorPatch, concerns, csvCell, currentMonth, frequency, hasEnded, percent, planCSV, effectiveIn, fill, isMonth, lineBody, lineProblem, monthLabel, shiftMonth, split } from "./budget-plan.ts";
 
 const line = (o) => ({ id: "x", position: 0, name: "L", bucket: "flexible", category_id: null, owner: "shared", split_mode: "equal", split_a_bp: 5000,
-  amount_type: "fixed", amount_paise: 0, low_paise: null, high_paise: null, start_paise: null, settles_month: null, ends_month: null, on_card: false, note: "", ...o });
+  amount_type: "fixed", amount_paise: 0, low_paise: null, high_paise: null, start_paise: null, settles_month: null, ends_month: null, on_card: false, note: "", account_id: null, vendor_id: null, ...o });
 const R = (low, expected, high) => ({ low_paise: low, expected_paise: expected, high_paise: high });
 
 // What a line is worth in a month
@@ -75,7 +75,7 @@ assert.equal(lineProblem(line({ amount_type: "ends", ends_month: "2027-01" })), 
 // The body keeps only what its amount type uses
 assert.deepEqual(lineBody(line({ amount_paise: 5, low_paise: 1, start_paise: 2, ends_month: "2027-01", name: " Rent " })),
   { position: 0, name: "Rent", bucket: "flexible", category_id: null, owner: "shared", split_mode: "equal", split_a_bp: 5000, amount_type: "fixed", amount_paise: 5,
-    low_paise: null, high_paise: null, start_paise: null, settles_month: null, ends_month: null, on_card: false, note: "" });
+    low_paise: null, high_paise: null, start_paise: null, settles_month: null, ends_month: null, on_card: false, note: "", account_id: null, vendor_id: null });
 
 // Months
 assert.ok(isMonth("2027-01") && !isMonth("2027-13") && !isMonth("2027-1") && !isMonth("Jan"));
@@ -128,5 +128,29 @@ assert.deepEqual(compareTotals(cmp), { planned: 3100000, actual: 2732000, varian
 assert.equal(csvCell('a,"b"'), '"a,""b"""');
 assert.equal(csvCell("=SUM(A1)"), "'=SUM(A1)");
 assert.equal(csvCell(-5), "-5");
-assert.equal(planCSV(cmpRows.slice(0, 1), ["S", "P"], new Map([["g", "Groceries"]])).split("\r\n")[1], "Groceries,Essentials,Groceries,Shared,Monthly,Bank account,6000,3000,3000,");
+assert.equal(planCSV(cmpRows.slice(0, 1), ["S", "P"], new Map([["g", "Groceries"]])).split("\r\n")[1], "Groceries,Essentials,Groceries,Shared,Monthly,Bank account,,,6000,3000,3000,");
+// Money flow: salary in, what each account pays, what to move; card charges are not paid by an account
+{
+  const p = { id: "p", household_id: "h", month: "2027-01", income_a_paise: 100000_00, income_b_paise: 0, buffer_paise: 500_00, note: "" };
+  const members = [{ slot: "a", salary_account_id: "sal" }, { slot: "b", salary_account_id: null }];
+  const { rows } = fill(p, [
+    line({ id: "rent", bucket: "commitment", account_id: "sal", amount_paise: 20000_00 }),
+    line({ id: "food", account_id: "groc", amount_paise: 10000_00 }),
+    line({ id: "shop", on_card: true, account_id: "groc", amount_paise: 3000_00 }),
+    line({ id: "bill", bucket: "card_dues", on_card: true, account_id: "sal", amount_paise: 15000_00 }),
+    line({ id: "gift", amount_paise: 1000_00 }),
+  ]);
+  const f = moneyFlow(p, rows, "household", members);
+  assert.deepEqual(f.pots.map((x) => [x.accountId, x.salary, x.out, x.move]), [["sal", 100000_00, 35000_00, 0], ["groc", 0, 10000_00, 10000_00]]);
+  assert.deepEqual([f.toMove, f.unassignedPaise, f.cardPaise, f.left], [10000_00, 1500_00, 3000_00, 53500_00]);
+  assert.deepEqual(f.card.map((r) => r.line.id), ["shop"]);
+  // One partner: their share of shared lines, and only their own salary
+  const b = moneyFlow(p, rows, "b", members);
+  assert.deepEqual(b.pots.map((x) => [x.accountId, x.salary, x.move]), [["sal", 0, 17500_00], ["groc", 0, 5000_00]]);
+  const vendors = [{ id: "v", name: "Store", category_id: "c" }];
+  assert.deepEqual(vendorPatch(line({}), vendors, "v"), { vendor_id: "v", category_id: "c" });
+  assert.deepEqual(vendorPatch(line({ category_id: "mine" }), vendors, "v"), { vendor_id: "v" });
+  assert.deepEqual(vendorPatch(line({}), vendors, ""), { vendor_id: null });
+}
+
 console.log("budget-plan ok");

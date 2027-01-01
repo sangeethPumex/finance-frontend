@@ -7,7 +7,9 @@ export type SplitMode = "equal" | "income" | "custom";
 export type AmountType = "fixed" | "estimated" | "tapering" | "ends";
 
 export type Range = { low_paise: number; expected_paise: number; high_paise: number };
-export type Member = { slot: "a" | "b"; name: string; linked_user_id: number | null; income_paise: number };
+export type Member = { slot: "a" | "b"; name: string; linked_user_id: number | null; income_paise: number; salary_account_id: string | null };
+export type Account = { id: string; name: string; bank: string; last4: string };
+export type Vendor = { id: string; name: string; category_id: string | null };
 export type Household = { id: string; name: string; default_split: SplitMode; default_split_a_bp: number; members: Member[]; shared_with_me: boolean };
 export type Status = "draft" | "finalised" | "closed";
 export type Plan = { id: string; household_id: string; month: string; income_a_paise: number; income_b_paise: number; buffer_paise: number; note: string; status: Status };
@@ -15,6 +17,7 @@ export type Line = {
   id: string; position: number; name: string; bucket: Bucket; category_id: string | null; owner: Owner; split_mode: SplitMode; split_a_bp: number;
   amount_type: AmountType; amount_paise: number; low_paise: number | null; high_paise: number | null; start_paise: number | null;
   settles_month: string | null; ends_month: string | null; on_card: boolean; note: string;
+  account_id: string | null; vendor_id: string | null;
 };
 export type Summary = {
   income_paise: number; committed_paise: number; investment_paise: number; spending_paise: number; buffer_paise: number;
@@ -140,7 +143,7 @@ export function lineBody(l: Line, withPosition = true) {
     amount_type: l.amount_type, amount_paise: l.amount_paise,
     low_paise: est ? l.low_paise : null, high_paise: est ? l.high_paise : null,
     start_paise: tap ? l.start_paise : null, settles_month: tap ? l.settles_month : null, ends_month: l.amount_type === "ends" ? l.ends_month : null,
-    on_card: l.on_card, note: l.note,
+    on_card: l.on_card, note: l.note, account_id: l.account_id, vendor_id: l.vendor_id,
   };
 }
 
@@ -208,6 +211,50 @@ export function amountPatch(l: Line, month: string, value: number): Partial<Line
   return { amount_paise: value };
 }
 
+// ---- money flow --------------------------------------------------------------------------------------------------------------------
+export const accountLabel = (a: Account) => (a.last4 ? `${a.name} ·${a.last4}` : a.name);
+/** Picking a vendor also fills in its category when the line has none. */
+export function vendorPatch(l: Line, vendors: Vendor[], id: string): Partial<Line> {
+  const category = vendors.find((v) => v.id === id)?.category_id;
+  return { vendor_id: id || null, ...(!l.category_id && category ? { category_id: category } : {}) };
+}
+/** Charged to a credit card: no account pays it now, the card bill does later. A card due is itself that payment. */
+export const chargedToCard = (l: Line) => l.on_card && l.bucket !== "card_dues";
+
+export type Pot = { accountId: string; rows: Row[]; salary: number; out: number; move: number };
+export type Flow = { pots: Pot[]; unassigned: Row[]; card: Row[]; income: number; buffer: number; toMove: number; unassignedPaise: number; cardPaise: number; left: number };
+
+/**
+ * Where the month's cash goes, account by account. An account's move is what its lines need beyond the salary landing in it.
+ * left is income less everything an account pays this month (the buffer too); card charges are not in it, as their bill is paid later.
+ */
+export function moneyFlow(p: Plan, rows: Row[], who: Who, members: Member[]): Flow {
+  const b = breakdown(p, rows, who);
+  const pots = new Map<string, Pot>();
+  const pot = (id: string) => {
+    let x = pots.get(id);
+    if (!x) pots.set(id, (x = { accountId: id, rows: [], salary: 0, out: 0, move: 0 }));
+    return x;
+  };
+  for (const m of members) {
+    if (m.salary_account_id && (who === "household" || who === m.slot)) pot(m.salary_account_id).salary += m.slot === "a" ? p.income_a_paise : p.income_b_paise;
+  }
+  const unassigned: Row[] = [], card: Row[] = [];
+  let unassignedPaise = b.buffer, cardPaise = 0, assigned = 0;
+  for (const r of rows) {
+    if (!concerns(r.line, who)) continue;
+    const v = shareOf(r, who);
+    if (chargedToCard(r.line)) { card.push(r); cardPaise += v; }
+    else if (!r.line.account_id) { unassigned.push(r); unassignedPaise += v; }
+    else { const x = pot(r.line.account_id); x.rows.push(r); x.out += v; assigned += v; }
+  }
+  let toMove = 0;
+  for (const x of pots.values()) { x.move = Math.max(x.out - x.salary, 0); toMove += x.move; }
+  // Salary accounts first, then the ones needing the most.
+  const sorted = [...pots.values()].sort((x, y) => y.salary - x.salary || y.out - x.out);
+  return { pots: sorted, unassigned, card, income: b.income, buffer: b.buffer, toMove, unassignedPaise, cardPaise, left: b.income - assigned - unassignedPaise };
+}
+
 // ---- plan against actual -----------------------------------------------------------------------------------------------------------
 export type CompareGroup = "spending" | "wedding" | "investment" | "cards";
 /** One comparison. actual is null when nothing recorded can be matched to it (a line with no category). */
@@ -268,11 +315,11 @@ export function csvCell(v: string | number): string {
 }
 
 /** The plan as CSV, amounts in rupees. */
-export function planCSV(rows: Row[], names: [string, string], catNames: Map<string, string>): string {
-  const head = ["Item", "Group", "Category", "Owner", "Frequency", "Paid by", "Planned", `${names[0]} share`, `${names[1]} share`, "Note"];
+export function planCSV(rows: Row[], names: [string, string], catNames: Map<string, string>, vendorNames = new Map<string, string>(), accountNames = new Map<string, string>()): string {
+  const head = ["Item", "Group", "Category", "Owner", "Frequency", "Paid by", "Vendor", "Paid from", "Planned", `${names[0]} share`, `${names[1]} share`, "Note"];
   const body = rows.map(({ line: l, range, shareA, shareB }) => [
     l.name, BUCKETS.find((b) => b.key === l.bucket)!.label, (l.category_id && catNames.get(l.category_id)) || "",
-    l.owner === "shared" ? "Shared" : names[l.owner === "a" ? 0 : 1], frequency(l), l.on_card ? "Card" : "Bank account",
+    l.owner === "shared" ? "Shared" : names[l.owner === "a" ? 0 : 1], frequency(l), l.on_card ? "Card" : "Bank account", (l.vendor_id && vendorNames.get(l.vendor_id)) || "", (l.account_id && accountNames.get(l.account_id)) || "",
     range.expected_paise / 100, shareA / 100, shareB / 100, l.note,
   ]);
   return [head, ...body].map((r) => r.map(csvCell).join(",")).join("\r\n");

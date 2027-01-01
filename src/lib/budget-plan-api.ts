@@ -1,5 +1,5 @@
 import { api, type Category } from "@/lib/api";
-import { lineBody, type Actuals, type Household, type Line, type Plan, type PlanDetail, type PlanRow, type Revision, type Status } from "@/lib/budget-plan";
+import { lineBody, type Account, type Actuals, type Household, type Line, type Plan, type PlanDetail, type PlanRow, type Revision, type Status, type Vendor } from "@/lib/budget-plan";
 
 /** The server answers 404 "not found" for a household or plan that does not exist yet; here that is an ordinary empty answer. */
 async function orNull<T>(p: Promise<T>): Promise<T | null> {
@@ -12,6 +12,9 @@ export const saveHousehold = (h: { name: string; default_split: string; default_
 export const listPeople = () => api<{ id: number; name: string }[]>("/budget/people");
 /** The planner owner's categories: a partner it is shared with has their own, which its lines cannot use. */
 export const listCategories = () => api<Category[]>("/budget/categories");
+export const listAccounts = () => api<Account[]>("/budget/accounts");
+export const listVendors = () => api<Vendor[]>("/budget/vendors");
+export const setSalaryAccount = (slot: "a" | "b", accountId: string | null) => api<Household>(`/budget/members/${slot}/salary-account`, { method: "PUT", body: { account_id: accountId } });
 export const listPlans = () => api<PlanRow[]>("/budget/plans");
 export const getPlan = (month: string) => orNull(api<PlanDetail>(`/budget/plans/${month}`));
 export const createPlan = (month: string) => api<PlanDetail>("/budget/plans", { method: "POST", body: { month } });

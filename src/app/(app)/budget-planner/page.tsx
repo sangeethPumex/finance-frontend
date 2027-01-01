@@ -5,9 +5,9 @@ import { CaretLeft, CaretRight, CheckCircle, ClockCounterClockwise, Copy, Downlo
 import { toast } from "sonner";
 import { Badge, Button, Input, RupeeInput } from "@/components/atoms";
 import { Card, EmptyState, FormField, InlineError, Menu, Modal, PageHeader, PanelSkeleton, StatSkeleton, Tabs, type MenuItem } from "@/components/molecules";
-import { BudgetActuals, BudgetHouseholdForm, BudgetLineDrawer, BudgetOverview, BudgetTable, useDialogs, type HouseholdDraft } from "@/components/organisms";
+import { BudgetActuals, BudgetFlow, BudgetHouseholdForm, BudgetLineDrawer, BudgetOverview, BudgetTable, useDialogs, type HouseholdDraft } from "@/components/organisms";
 import type { Category } from "@/lib/api";
-import { MAX_LINES, compare, currentMonth, fill, lineBody, lineProblem, monthLabel, planCSV, shiftMonth, type Actuals, type Bucket, type Household, type Line, type Plan, type PlanDetail, type Revision, type Status, type Who } from "@/lib/budget-plan";
+import { MAX_LINES, accountLabel, compare, currentMonth, fill, lineBody, lineProblem, monthLabel, planCSV, shiftMonth, type Account, type Actuals, type Bucket, type Household, type Line, type Plan, type PlanDetail, type Revision, type Status, type Vendor, type Who } from "@/lib/budget-plan";
 import * as server from "@/lib/budget-plan-api";
 import { inr } from "@/lib/money";
 
@@ -15,7 +15,7 @@ const SAVE_DELAY = 600; // ms after the last keystroke
 const msg = (e: unknown) => (e instanceof Error ? e.message : "Something went wrong");
 const names = (h: Household): [string, string] => [h.members.find((m) => m.slot === "a")?.name ?? "A", h.members.find((m) => m.slot === "b")?.name ?? "B"];
 
-type View = "overview" | "plan" | "actual";
+type View = "overview" | "plan" | "flow" | "actual";
 const STATUS = { draft: { label: "Draft", tone: "warn" }, finalised: { label: "Finalised", tone: "good" }, closed: { label: "Closed", tone: "outline" } } as const;
 const EVENT = { finalised: "Finalised", reopened: "Reopened for editing", closed: "Month closed" } as const;
 
@@ -137,7 +137,7 @@ export default function BudgetPlanner() {
         </>
       ) : (
         <PlanEditor key={`${detail.plan.id}-${reload}`} month={month} initial={detail} household={household} header={header} members={members}
-          view={view} onView={setView} who={who} onWho={setWho} onMonth={setMonth} onReload={() => setReload((n) => n + 1)} onGone={() => setDetail(null)} />
+          onHousehold={setHousehold} view={view} onView={setView} who={who} onWho={setWho} onMonth={setMonth} onReload={() => setReload((n) => n + 1)} onGone={() => setDetail(null)} />
       )}
     </>
   );
@@ -162,13 +162,19 @@ type Job = () => Promise<unknown>;
  * follow at once, and each change is saved a moment after you stop typing (one line at a time, in order). Nothing is refetched
  * mid-edit, so a slow save can never undo what you typed. Only a draft can be changed.
  */
-function PlanEditor({ month, initial, household, header, members, view, onView, who, onWho, onMonth, onReload, onGone }: {
+function PlanEditor({ month, initial, household, header, members, onHousehold, view, onView, who, onWho, onMonth, onReload, onGone }: {
   month: string; initial: PlanDetail; household: Household; header: (p: HeaderParts) => React.ReactNode; members: MenuItem;
-  view: View; onView: (v: View) => void; who: Who; onWho: (w: Who) => void; onMonth: (m: string) => void; onReload: () => void; onGone: () => void;
+  onHousehold: (h: Household) => void; view: View; onView: (v: View) => void; who: Who; onWho: (w: Who) => void; onMonth: (m: string) => void; onReload: () => void; onGone: () => void;
 }) {
   const dialogs = useDialogs();
   const [cats, setCats] = useState<Category[]>([]);
-  useEffect(() => { server.listCategories().then(setCats, (e) => toast.error(msg(e))); }, []);
+  const [accounts, setAccounts] = useState<Account[]>([]);
+  const [vendors, setVendors] = useState<Vendor[]>([]);
+  useEffect(() => {
+    server.listCategories().then(setCats, (e) => toast.error(msg(e)));
+    server.listAccounts().then(setAccounts, (e) => toast.error(msg(e)));
+    server.listVendors().then(setVendors, (e) => toast.error(msg(e)));
+  }, []);
   const [plan, setPlan] = useState<Plan>(initial.plan);
   const [lines, setLines] = useState<Line[]>(initial.lines);
   const [busy, setBusy] = useState(false);
@@ -237,11 +243,11 @@ function PlanEditor({ month, initial, household, header, members, view, onView, 
       if (l && !lineProblem(l)) await server.putLine(l); // a half-typed line waits; its message shows beside it
     });
   };
-  const addLine = async (bucket: Bucket = "flexible") => {
+  const addLine = async (bucket: Bucket = "flexible", accountId: string | null = null) => {
     const name = await dialogs.prompt({ title: "Add allocation", label: "Name", placeholder: "e.g. Groceries", maxLength: 80, confirmLabel: "Add", validate: (v) => (v ? undefined : "Give it a name") });
     if (name === null) return;
     try {
-      const body = lineBody({ id: "", position: 0, name, bucket, category_id: null, owner: who === "household" ? "shared" : who, split_mode: "equal", split_a_bp: 5000, amount_type: "fixed", amount_paise: 0, low_paise: null, high_paise: null, start_paise: null, settles_month: null, ends_month: null, on_card: false, note: "" }, false);
+      const body = lineBody({ id: "", position: 0, name, bucket, category_id: null, owner: who === "household" ? "shared" : who, split_mode: "equal", split_a_bp: 5000, amount_type: "fixed", amount_paise: 0, low_paise: null, high_paise: null, start_paise: null, settles_month: null, ends_month: null, on_card: false, note: "", account_id: accountId, vendor_id: null }, false);
       const saved = await server.addLine(month, body);
       setLines((ls) => [...ls, saved]);
       setDrawer({ id: saved.id, edit: true });
@@ -299,8 +305,11 @@ function PlanEditor({ month, initial, household, header, members, view, onView, 
     } catch (e) { toast.error(msg(e)); } finally { setBusy(false); }
   };
   const catNames = useMemo(() => new Map(cats.map((c) => [c.id, c.name])), [cats]);
+  const vendorNames = useMemo(() => new Map(vendors.map((v) => [v.id, v.name])), [vendors]);
+  const accountNames = useMemo(() => new Map(accounts.map((a) => [a.id, accountLabel(a)])), [accounts]);
+  const setSalaryAccount = (slot: "a" | "b", id: string | null) => { server.setSalaryAccount(slot, id).then(onHousehold, (e) => toast.error(msg(e))); };
   const exportCSV = () => {
-    const url = URL.createObjectURL(new Blob(["\ufeff", planCSV(rows, [nm0, nm1], catNames)], { type: "text/csv;charset=utf-8" })); // the mark makes Excel read ₹ and names correctly
+    const url = URL.createObjectURL(new Blob(["\ufeff", planCSV(rows, [nm0, nm1], catNames, vendorNames, accountNames)], { type: "text/csv;charset=utf-8" })); // the mark makes Excel read ₹ and names correctly
     Object.assign(document.createElement("a"), { href: url, download: `budget-${month}.csv` }).click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
@@ -361,7 +370,7 @@ function PlanEditor({ month, initial, household, header, members, view, onView, 
       {ended && plan.status !== "closed" && <p className="mb-4 text-[12px] text-muted">{monthLabel(month)} has ended. Close the month to keep it as history.</p>}
 
       <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-        <Tabs value={view} onChange={onView} items={[{ value: "overview", label: "Overview" }, { value: "plan", label: "Plan" }, { value: "actual", label: "Plan vs Actual" }]} />
+        <Tabs value={view} onChange={onView} items={[{ value: "overview", label: "Overview" }, { value: "plan", label: "Plan" }, { value: "flow", label: "Money flow" }, { value: "actual", label: "Plan vs Actual" }]} />
         <Tabs value={who} onChange={onWho} items={[{ value: "household", label: "Household" }, { value: "a", label: nm0 }, { value: "b", label: nm1 }]} />
       </div>
 
@@ -378,10 +387,15 @@ function PlanEditor({ month, initial, household, header, members, view, onView, 
               </FormField>
             </div>
           </Card>
-          <BudgetTable rows={rows} names={[nm0, nm1]} cats={cats} who={who} readOnly={readOnly} baseline={baselineByLine} full={rows.length >= MAX_LINES}
+          <BudgetTable rows={rows} names={[nm0, nm1]} cats={cats} vendors={vendors} accounts={accounts} who={who} readOnly={readOnly} baseline={baselineByLine} full={rows.length >= MAX_LINES}
             onEdit={editLine} onOpen={(id) => setDrawer({ id, edit: false })} onAdd={addLine} onDelete={removeLines} />
           {rows.length >= MAX_LINES && <p className="text-[12px] text-muted">A plan holds up to {MAX_LINES} lines.</p>}
         </div>
+      )}
+
+      {view === "flow" && (
+        <BudgetFlow plan={plan} rows={rows} who={who} members={household.members} accounts={accounts} cats={cats} vendors={vendors} readOnly={readOnly}
+          full={rows.length >= MAX_LINES} onSalaryAccount={setSalaryAccount} onEdit={editLine} onOpen={(id) => setDrawer({ id, edit: false })} onAdd={addLine} />
       )}
 
       {view === "actual" && (actuals === null ? <PanelSkeleton /> : (
@@ -391,7 +405,7 @@ function PlanEditor({ month, initial, household, header, members, view, onView, 
       ))}
 
       {open && drawer && (
-        <BudgetLineDrawer key={open.line.id} row={open} names={[nm0, nm1]} cats={cats} readOnly={readOnly} startEditing={drawer.edit} original={baselineByLine?.get(open.line.id)}
+        <BudgetLineDrawer key={open.line.id} row={open} names={[nm0, nm1]} cats={cats} vendors={vendors} accounts={accounts} readOnly={readOnly} startEditing={drawer.edit} original={baselineByLine?.get(open.line.id)}
           onEdit={(p) => editLine(open.line.id, p)} onDelete={() => removeLines([open.line])} onClose={() => setDrawer(null)} />
       )}
 
