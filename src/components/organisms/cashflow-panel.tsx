@@ -62,7 +62,11 @@ export function CashflowPanel({ cashflow: data, loading }: Props) {
   const base = data.incomePaise || data.spentPaise;
   const empty = data.sources.length === 0 && data.dests.length === 0;
   const incomeFlows = data.sources.filter((f) => f.tone === "income");
-  const spendFlows = data.dests.filter((f) => f.tone !== "net");
+  // The share and category views have no source side, so a card purchase (already under its category) and the bill paying it would both
+  // show. Only the part of the bills beyond this period's card purchases is added there.
+  const charged = data.sources.find((f) => f.id === "card-charged")?.paise ?? 0;
+  const shares = data.dests.flatMap((f) => (f.id !== "out-card-bills" ? [f] : f.paise > charged ? [{ ...f, name: "Card bills (earlier purchases)", paise: f.paise - charged }] : []));
+  const spendFlows = shares.filter((f) => f.tone !== "net");
 
   return (
     <div className="grid grid-cols-1 gap-4 xl:grid-cols-[2fr_1fr]">
@@ -72,9 +76,9 @@ export function CashflowPanel({ cashflow: data, loading }: Props) {
         ) : empty ? (
           <EmptyState icon={ChartBar}>No income or spending in this period yet. Pick another period, or wait for new bank messages to arrive.</EmptyState>
         ) : view === "flow" ? (
-          <Sankey sources={data.sources} dests={data.dests} income={data.incomePaise} selected={sel?.id} onSelect={setSel} memo={data.cardPayments} />
+          <Sankey sources={data.sources} dests={data.dests} income={data.incomePaise} selected={sel?.id} onSelect={setSel} />
         ) : view === "pie" ? (
-          <Pie flows={data.dests} selected={sel?.id} onSelect={setSel} />
+          <Pie flows={shares} selected={sel?.id} onSelect={setSel} />
         ) : view === "vendors" ? (
           data.vendors.length ? <Pie flows={data.vendors} selected={sel?.id} onSelect={setSel} /> : <EmptyState icon={ChartBar}>No spending in this period yet.</EmptyState>
         ) : view === "income" ? (
@@ -90,7 +94,7 @@ export function CashflowPanel({ cashflow: data, loading }: Props) {
           </div>
         )}
         {view === "flow" && <div className="mt-4 flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-muted">
-          {([["income", "Income"], ["spend", "Spending"], ["discretionary", "Discretionary"], ["invest", "Invested"], ...(data.cardPayments ? [["card", "Card bills paid"] as const] : [])] as const).map(([t, l]) => (
+          {([["income", "Income"], ["spend", "Spending"], ["discretionary", "Discretionary"], ["invest", "Invested"], ...([...data.sources, ...data.dests].some((f) => f.tone === "card") ? [["card", "Credit card"] as const] : [])] as const).map(([t, l]) => (
             <span key={t} className="flex items-center gap-1.5"><span className="size-2" style={{ background: TONE_COLOR[t] }} />{l}</span>
           ))}
         </div>}
@@ -102,7 +106,7 @@ export function CashflowPanel({ cashflow: data, loading }: Props) {
         ) : (
           <>
             <div className="num text-[24px] font-light leading-none">{inr(sel.paise)}</div>
-            <div className="mt-2 text-[12px] text-muted">{sel.tone === "card" ? "Paid toward card bills; the purchases are already in spending" : `${pct(sel.paise, data.incomePaise)} of income`} · {sel.count} transaction{sel.count === 1 ? "" : "s"}</div>
+            <div className="mt-2 text-[12px] text-muted">{sel.id === "card-charged" ? "Bought on credit card; the cash leaves when the bill is paid" : sel.tone === "card" ? "Paid toward card bills" : `${pct(sel.paise, data.incomePaise)} of income`} · {sel.count} transaction{sel.count === 1 ? "" : "s"}</div>
             {sel.txns.length === 0 ? <p className="mt-4 text-[13px] text-muted">No individual transactions behind this figure.</p> : (
               <ul className="mt-4 divide-y divide-line-soft text-[13px]">
                 {sel.txns.map((t) => (

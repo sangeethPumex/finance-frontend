@@ -58,6 +58,7 @@ export default function Dashboard() {
 
   const { position: p, cashflow: c, upcoming: u } = d;
   const netTone = c.netPaise > 0 ? "good" : c.netPaise < 0 ? "bad" : "neutral";
+  const cardBills = c.dests.find((f) => f.id === "out-card-bills")?.paise ?? 0;
   const A = accounts.data ?? [];
   const overBudget = (budgets.data ?? []).filter((b) => b.level !== "ok").length;
 
@@ -91,7 +92,7 @@ export default function Dashboard() {
           <StatCard label="Expenses" icon={ArrowUpRight} value={inr(c.spentPaise)} sub={c.weddingPaise > 0 ? `Incl. ${inr(c.weddingPaise)} for the wedding` : c.earlierSpentPaise > 0 ? `Incl. ${inr(c.earlierSpentPaise)} before Catalyst` : "Excludes transfers and investments"} />
           <StatCard label="Invested & Saved" icon={PiggyBank} tone="info" value={inr(c.investedPaise)} sub="Categories named like SIP or investment" />
           <StatCard label="Net Cash" icon={Wallet} tone={netTone} value={`${c.netPaise > 0 ? "+" : ""}${inr(c.netPaise)}`}
-            sub={c.savingsRate === undefined ? "No income in this period" : c.weddingPaise > 0 && c.incomePaise > 0 ? `Savings rate ${Math.round(c.savingsRate * 100)}% · ${Math.round(((c.incomePaise - c.spentPaise + c.weddingPaise) / c.incomePaise) * 100)}% without the wedding` : `Savings rate ${Math.round(c.savingsRate * 100)}% = (income − expenses) ÷ income`} />
+            sub={cardBills > 0 ? `Cash left after ${inr(cardBills)} of card bills` : c.savingsRate === undefined ? "No income in this period" : c.weddingPaise > 0 && c.incomePaise > 0 ? `Savings rate ${Math.round(c.savingsRate * 100)}% · ${Math.round(((c.incomePaise - c.spentPaise + c.weddingPaise) / c.incomePaise) * 100)}% without the wedding` : `Savings rate ${Math.round(c.savingsRate * 100)}% = (income − expenses) ÷ income`} />
         </div>
         <div className="mt-4"><CashflowPanel cashflow={c} loading={false} /></div>
       </Section>

@@ -224,12 +224,12 @@ export type Dashboard = {
   period: { key: string; from: string; to: string };
   position: { cashPaise: number; accounts: number; netWorthPaise: number; liabilitiesPaise: number; netWorthChangePaise?: number; netWorthChangeSince?: string; investedPaise: number; currentPaise: number; pnlPaise: number; allocation: { name: string; paise: number }[]; usesFunds: boolean };
   cashflow: {
-    incomePaise: number; spentPaise: number; investedPaise: number; netPaise: number; savingsRate?: number;
+    incomePaise: number; spentPaise: number; investedPaise: number; savingsRate?: number;
+    /** Cash left: card purchases take none until their bill is paid. */
+    netPaise: number;
     /** The part of spentPaise linked to wedding expenses. */
     weddingPaise: number;
     sources: Flow[]; dests: Flow[]; vendors: Flow[]; earlierSpentPaise: number;
-    /** Bill payments in the period; already counted in spending, so shown beside the chart and left out of every total. */
-    cardPayments?: Flow;
     daily: { date: string; paise: number; top?: { vendor: string; category: string; paise: number } }[];
   };
   upcoming: {
