@@ -10,10 +10,10 @@ import { type Finding, FINDING_KEYS, useFindings } from "@/lib/findings";
 import { Button, Input, Select } from "../atoms";
 import { Card } from "../molecules";
 
-/** Pages that show their own findings. Copilot shows the briefing and everything; the dashboard lists them in "Needs you". */
+/** Pages that show their own findings. Copilot shows the briefing and everything; the dashboard puts the urgent ones in its briefing. */
 const EVERYTHING = ["/copilot"];
 const PAGES = ["/transactions", "/vendors", "/accounts", "/cards", "/budgets", "/mandates", "/emis", "/owed", "/portfolio"];
-const AFFECTED = [...FINDING_KEYS, "vendors", "transactions", "mandates", "mandate-suggestions", "copilot", "copilot-nudges"];
+export const AFFECTED = [...FINDING_KEYS, "vendors", "transactions", "mandates", "mandate-suggestions", "copilot", "copilot-nudges"];
 const FIRST = 2;
 
 const LABEL = { issue: "Issue", prediction: "Prediction", recommendation: "Suggestion", question: "Question" };

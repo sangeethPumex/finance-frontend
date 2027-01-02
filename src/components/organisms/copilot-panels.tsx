@@ -10,7 +10,7 @@ import { inr, rupeesToPaise } from "@/lib/money";
 import { Badge, type BadgeVariant, Button, Input } from "../atoms";
 import { Card, EmptyState, FormField, ListRow, Meter, RowList, SectionTitle, Tabs, toneText } from "../molecules";
 
-const COPILOT_KEYS = ["copilot", "copilot-nudges", "copilot-wants"];
+export const COPILOT_KEYS = ["copilot", "copilot-nudges", "copilot-wants"];
 const days = (d: number) => `${d.toFixed(d < 10 ? 1 : 0)} day${d === 1 ? "" : "s"}`;
 const whole = (paise: number) => inr(Math.round(paise / 100) * 100);
 const VERDICT: Record<CheckResult["verdict"], BadgeVariant> = { buy: "good", wait: "warn", skip: "bad" };

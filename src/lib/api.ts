@@ -559,6 +559,9 @@ export type CheckResult = {
 export type Want = { id: string; name: string; amountPaise: number; need: boolean; uses: number; link?: string; remindAt?: string; status: "parked" | "bought" | "dropped"; boughtAt?: string; glad?: boolean; createdAt: string; check?: CheckResult };
 export type Inbox = { active: Nudge[]; history: Nudge[]; muted: { kind: string; label: string; auto?: boolean }[] };
 export const useCopilot = () => useQuery({ queryKey: ["copilot"], queryFn: () => api<CopilotOverview>("/copilot"), staleTime: 60_000 });
+/** Every known movement of money in the next `days`, soonest first; money going out is negative. Keyed under "copilot" so writes refresh it. */
+export type Outlook = { cashPaise: number; bufferPaise: number; paceDailyPaise: number; burnDailyPaise: number; events: CopilotEvent[] };
+export const useOutlook = (days: number) => useQuery({ queryKey: ["copilot", "outlook", days], queryFn: () => api<Outlook>(`/copilot/outlook?days=${days}`), staleTime: 60_000 });
 export const useNudges = () => useQuery({ queryKey: ["copilot-nudges"], queryFn: () => api<Inbox>("/copilot/nudges"), refetchInterval: 5 * 60_000 });
 export const useCopilotWants = () => useQuery({ queryKey: ["copilot-wants"], queryFn: () => api<Want[]>("/copilot/wants") });
 export const useCopilotCheck = () => useMutation({ mutationFn: (body: CheckInput) => api<CheckResult>("/copilot/check", { method: "POST", body }) });

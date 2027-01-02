@@ -25,12 +25,12 @@ export function ImportStatement({ a }: { a: Account }) {
 }
 
 /** The same import from the Accounts page: pick which bank account the statement belongs to inside the dialog. */
-export function ImportStatementButton({ accounts }: { accounts: Account[] }) {
+export function ImportStatementButton({ accounts, variant }: { accounts: Account[]; variant?: "solid" | "ghost" }) {
   const [open, setOpen] = useState(false);
   const readable = accounts.filter((a) => canImportStatement(a.bank));
   return (
     <>
-      <Button icon={UploadSimple} disabled={!readable.length} title={readable.length ? undefined : "No account here is at a bank whose statements can be read"} onClick={() => setOpen(true)}>Import statement</Button>
+      <Button variant={variant} icon={UploadSimple} disabled={!readable.length} title={readable.length ? undefined : "No account here is at a bank whose statements can be read"} onClick={() => setOpen(true)}>Import statement</Button>
       {open && <ImportDialog accounts={readable} onClose={() => setOpen(false)} />}
     </>
   );
