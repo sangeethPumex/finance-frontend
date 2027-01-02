@@ -131,7 +131,7 @@ a, button, input, select, summary { touch-action: manipulation; }
 .glass { background: linear-gradient(160deg, rgb(255 255 255 / .75), rgb(255 255 255 / .35)); border: 1px solid rgb(255 255 255 / .8); border-radius: 14px; box-shadow: 0 1px 0 rgb(255 255 255 / .9) inset, 0 8px 24px -12px rgb(28 28 27 / .12); backdrop-filter: blur(14px) saturate(1.2); -webkit-backdrop-filter: blur(14px) saturate(1.2); }
 .glass-plot { background: radial-gradient(120% 90% at 20% 0%, rgb(124 58 237 / .07), transparent 60%), radial-gradient(100% 90% at 100% 100%, rgb(31 138 91 / .07), transparent 60%), var(--color-canvas); border-radius: 14px; border: 1px solid var(--color-line-soft); }
 
-/* Personal Finance: white cards on a pale blue-grey page, navy text, blue for actions and income, orange for spending, 8px corners.
+/* Personal Finance: white cards on a pale page, deep navy for actions and income, burnt orange for spending, film grain on the fills, 8px corners.
    Household and wedding keep their own themes above. :has() covers dialogs and dropdowns portalled to <body>. */
 [data-space="personal"], :root:has([data-space="personal"]) {
   --color-ink: #0f1b33;
@@ -141,21 +141,21 @@ a, button, input, select, summary { touch-action: manipulation; }
   --color-line: #e4e9f2;
   --color-line-soft: #eef1f7;
   --color-strong: #cfd7e6;
-  --color-hover: #f4f7fd;
+  --color-hover: #f3f5fa;
   --color-tint: #f0f3fa;
   --color-subtle: #f6f8fc;
   --color-canvas: #f6f8fc;
   --color-sidebar: #ffffff;
   --color-surface: #ffffff;
-  --color-primary: #2457f5;
-  --color-primary-bg: #eaf0ff;
-  --color-accent: #ff7a2f;
-  --color-info: #2457f5;
-  --color-info-bg: #eaf0ff;
-  --chart-income: #2457f5;
-  --chart-spend: #f26a1b;
-  --chart-discretionary: #ffab6b;
-  --chart-invest: #16a3b8;
+  --color-primary: #082d70;
+  --color-primary-bg: #e8ecf5;
+  --color-accent: #e8661a;
+  --color-info: #0d4391;
+  --color-info-bg: #e8ecf5;
+  --chart-income: #082d70;
+  --chart-spend: #e8661a;
+  --chart-discretionary: #f2a56b;
+  --chart-invest: #7a2a08;
   --radius-xs: 8px;
   --radius-sm: 8px;
   --radius-md: 8px;
@@ -172,8 +172,16 @@ a, button, input, select, summary { touch-action: manipulation; }
 :root:has([data-space="personal"]) .card-head h2 { color: var(--color-ink); font-size: 15px; font-weight: 600; }
 :root:has([data-space="personal"]) .stat-card { background: var(--color-surface); }
 :root:has([data-space="personal"]) .page-rule { display: none; }
-:root:has([data-space="personal"]) aside a[aria-current="page"] { background: var(--color-primary-bg); border-color: transparent; color: var(--color-primary); box-shadow: none; }
+:root:has([data-space="personal"]) aside a[aria-current="page"] { background: var(--grain) var(--color-primary); border-color: transparent; color: #fff; box-shadow: none; }
+/* The AI link is gradient text, which would vanish on navy. */
+:root:has([data-space="personal"]) aside a[aria-current="page"] > * { background: none; color: #fff; }
+/* Grain on every solid fill: buttons, selected tabs and days, bars, chat bubbles. Colour classes set only background-color, so the two stack. */
+:root:has([data-space="personal"]) :is(.bg-primary, .bg-accent, .bg-ink) { background-image: var(--grain); }
+:root:has([data-space="personal"]) .from-orange-500.to-black:not(.bg-clip-text) { background-image: var(--grain), linear-gradient(135deg, #e8661a, #180300); }
 
-/* Blue with an orange glow in one corner: an even blue-to-orange blend goes muddy in the middle. White text sits on the blue side. */
-.brand-gradient { background: radial-gradient(90% 110% at 100% 0%, rgb(255 122 47 / .95), transparent 58%), linear-gradient(140deg, #1740c9, #2f6bff); }
-.brand-orb { background: radial-gradient(circle at 32% 30%, #ffb27d, #ff7a2f 35%, #2457f5 80%); }
+/* Film grain: sparse warm specks in a small repeating tile. */
+:root { --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 .95 0 0 0 0 .88 1.4 0 0 0 -.66'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"); }
+
+/* An orange-rimmed dark planet rising from the bottom right into deep navy. White text sits on the navy side. */
+.brand-gradient { background: var(--grain), radial-gradient(130% 115% at 114% 142%, #180300 0 34%, #5c1a03 41%, #e8661a 49%, #f08a3c 52%, #d3c9b4 58%, rgb(13 67 145 / .9) 68%, rgb(13 67 145 / 0) 81%), linear-gradient(165deg, #06296b, #01164a 45%, #0d4391); }
+.brand-orb { background: var(--grain), radial-gradient(circle at 78% 82%, #180300 0 30%, #e8661a 52%, #d3c9b4 64%, #0d4391 78%, #01164a); }

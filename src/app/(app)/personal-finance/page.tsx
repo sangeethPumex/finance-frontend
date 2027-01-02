@@ -28,14 +28,12 @@ export default function Home() {
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 xl:grid-cols-12">
           <BalanceHero position={d.position} copilot={copilot} className="order-1 xl:col-span-5" />
           <div className="order-4 grid grid-cols-2 gap-4 xl:order-2 xl:col-span-7"><StatTiles d={d} copilot={copilot} /></div>
-          <MonthlyChart className="order-5 lg:col-span-2 xl:order-3 xl:col-span-8" />
-          <div className="order-2 flex min-w-0 flex-col gap-4 xl:order-4 xl:col-span-4">
-            <NeedsYou d={d} copilot={copilot} overBudget={overBudget} wedding={wedding} />
-            <AskCard />
-          </div>
+          <MonthlyChart flow={d.cashflow} className="order-5 lg:col-span-2 xl:order-3 xl:col-span-8" />
+          <NeedsYou d={d} copilot={copilot} overBudget={overBudget} wedding={wedding} className="order-2 xl:order-4 xl:col-span-4" />
           <LatestTransactions className="order-6 lg:col-span-2 xl:order-5 xl:col-span-5" />
-          <SpendDonut cashflow={d.cashflow} className="order-7 xl:order-6 xl:col-span-3" />
+          <SpendDonut linked cashflow={d.cashflow} className="order-7 xl:order-6 xl:col-span-3" />
           <ComingUp d={d} copilot={copilot} className="order-3 xl:order-7 xl:col-span-4" />
+          <AskCard className="order-8 lg:col-span-2 xl:col-span-12" />
         </div>
       )}
     </PageLayout>

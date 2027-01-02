@@ -4,7 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowDownLeft, ArrowRight, ArrowUpRight, CalendarDots, PaperPlaneRight, PiggyBank, Plus, Timer, type Icon } from "@phosphor-icons/react";
-import { type CopilotOverview, type Dashboard, useAccounts, useCards, useCategories, useMonthly, useTransactions, useVendors } from "@/lib/api";
+import { type CopilotOverview, type Dashboard, type Flow, useAccounts, useCards, useCategories, useMonthly, useTransactions, useVendors } from "@/lib/api";
 import { cn } from "@/lib/cn";
 import { shortDate } from "@/lib/dates";
 import { useFindings } from "@/lib/findings";
@@ -14,9 +14,11 @@ import type { WeddingReport } from "@/lib/wedding-finance";
 import { Card } from "../molecules/card";
 import { EmptyState } from "../molecules/empty-state";
 import { Skeleton } from "../molecules/skeleton";
+import { Tabs } from "../molecules/tabs";
 import { NudgeRow } from "./copilot-panels";
 import { FindingRow } from "./findings-panel";
 import { ImportStatementButton } from "./import-statement";
+import { Sankey } from "./sankey";
 import { TransactionDialog } from "./transaction-dialog";
 
 const whole = (paise: number) => inr(Math.round(paise / 100) * 100);
@@ -34,7 +36,7 @@ export function BalanceHero({ position: p, copilot, className }: { position: Das
           <Link href="/accounts" className="underline-offset-2 hover:underline">{p.accounts} account{p.accounts === 1 ? "" : "s"}</Link>
         </div>
         <div className="num mt-1 break-words text-[34px] font-semibold leading-tight tracking-tight">{inr(p.cashPaise)}</div>
-        <Link href="/reports" className="num text-[12px] text-white/85 underline-offset-2 hover:underline">Net worth {inr(p.netWorthPaise)}</Link>
+        <Link href="/reports?tab=worth" className="num text-[12px] text-white/85 underline-offset-2 hover:underline">Net worth {inr(p.netWorthPaise)}</Link>
         {copilot && (
           <div className="mt-4 border-t border-white/25 pt-3">
             <div className="text-[13px] text-white/85">Safe to spend today · {copilot.safe.mode.label}</div>
@@ -45,7 +47,7 @@ export function BalanceHero({ position: p, copilot, className }: { position: Das
       </div>
       <div className="flex flex-wrap gap-2">
         <button type="button" onClick={() => setAdding(true)} className="inline-flex h-10 items-center gap-1.5 rounded-md bg-white px-4 text-[13px] font-medium text-[#0f1b33] transition-transform active:scale-[0.985]"><Plus size={14} weight="bold" />Add transaction</button>
-        <span className="[&_button]:h-10 [&_button]:bg-[#0f1b33] [&_button]:px-4"><ImportStatementButton accounts={accounts} /></span>
+        <span className="[&_button]:h-10 [&_button]:bg-[#01103a] [&_button]:px-4"><ImportStatementButton accounts={accounts} /></span>
       </div>
       {adding && <TransactionDialog onClose={() => setAdding(false)} />}
     </section>
@@ -74,12 +76,12 @@ export function StatTiles({ d, copilot }: { d: Dashboard; copilot?: CopilotOverv
   const goal = r && r.goalDays > 0 ? Math.round(r.goalDays) : 0;
   return (
     <>
-      <Tile label="Income" value={inr(c.incomePaise)} href="/transactions" icon={ArrowDownLeft} chip="bg-primary-bg text-primary"
+      <Tile label="Income" value={inr(c.incomePaise)} href="/transactions" icon={ArrowDownLeft} chip="bg-primary text-white"
         sub={c.savingsRate === undefined ? "No income in this period" : `You kept ${Math.round(c.savingsRate * 100)}% of it`} />
-      <Tile label="Spent" value={inr(c.spentPaise)} href="/reports" icon={ArrowUpRight} chip="bg-accent/15 text-accent" sub={spentNote} />
-      <Tile label="Invested" value={inr(c.investedPaise)} href="/portfolio" icon={PiggyBank} chip="bg-primary-bg text-primary"
+      <Tile label="Spent" value={inr(c.spentPaise)} href="/reports?tab=spending" icon={ArrowUpRight} chip="bg-accent text-white" sub={spentNote} />
+      <Tile label="Invested" value={inr(c.investedPaise)} href="/portfolio" icon={PiggyBank} chip="bg-primary text-white"
         sub={`Net cash ${c.netPaise > 0 ? "+" : ""}${inr(c.netPaise)}`} />
-      <Tile label="Runway" value={days === undefined ? "–" : `${days} days`} href="/copilot" icon={Timer} chip="bg-accent/15 text-accent"
+      <Tile label="Runway" value={days === undefined ? "–" : `${days} days`} href="/copilot" icon={Timer} chip="bg-accent text-white"
         sub={days === undefined ? "Nothing spent yet to measure" : goal ? `Emergency fund goal is ${goal} days` : "How long cash lasts with no salary"}>
         {goal > 0 && days !== undefined && (
           <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-tint" role="progressbar" aria-label="Emergency fund" aria-valuenow={Math.min(days, goal)} aria-valuemin={0} aria-valuemax={goal}>
@@ -93,8 +95,37 @@ export function StatTiles({ d, copilot }: { d: Dashboard; copilot?: CopilotOverv
 
 const monthName = (m: string, year = false) => new Date(`${m}-01T00:00:00Z`).toLocaleDateString("en-IN", { month: "short", ...(year && { year: "numeric" }), timeZone: "UTC" });
 
-/** Income against spending, month by month. */
-export function MonthlyChart({ className }: { className?: string }) {
+const LEGEND = (
+  <span className="flex items-center gap-4 text-[12px] text-muted">
+    <span className="flex items-center gap-1.5"><span className="size-2.5 rounded-full bg-primary" />Income</span>
+    <span className="flex items-center gap-1.5"><span className="size-2.5 rounded-full bg-accent" />Spent</span>
+  </span>
+);
+
+const DESTS = 6;
+
+/** The period's money flow, kept short: the largest destinations and the rest as one. */
+function FlowView({ cashflow: c }: { cashflow: Dashboard["cashflow"] }) {
+  const [sel, setSel] = useState<Flow>();
+  const sorted = [...c.dests].sort((a, b) => b.paise - a.paise);
+  const rest = sorted.slice(DESTS);
+  const dests: Flow[] = rest.length < 2 ? sorted : [...sorted.slice(0, DESTS), { id: "rest", name: "Everything else", tone: "discretionary", paise: rest.reduce((t, f) => t + f.paise, 0), count: rest.reduce((t, f) => t + f.count, 0), txns: [] }];
+  if (c.sources.length === 0) return <EmptyState>No money came in or went out in this period.</EmptyState>;
+  return (
+    <>
+      <p className="num mb-3 text-[13px] text-sub" aria-live="polite">
+        {sel ? <><b className="font-semibold text-ink">{sel.name}</b> · {inr(sel.paise)}{c.incomePaise > 0 && ` · ${Math.round((sel.paise / c.incomePaise) * 100)}% of income`}</> : "Select a flow to see its share."}
+      </p>
+      <Sankey compact sources={c.sources} dests={dests} income={c.incomePaise} selected={sel?.id} onSelect={(f) => setSel(f.id === sel?.id ? undefined : f)} />
+    </>
+  );
+}
+
+type FlowTab = "monthly" | "flow";
+
+/** Income against spending, month by month. Given the period's cash flow, a second tab shows where that money went. */
+export function MonthlyChart({ flow, className }: { flow?: Dashboard["cashflow"]; className?: string }) {
+  const [tab, setTab] = useState<FlowTab>("monthly");
   const q = useMonthly();
   const [at, setAt] = useState<number>();
   const all = q.data ?? [];
@@ -104,20 +135,21 @@ export function MonthlyChart({ className }: { className?: string }) {
   const max = Math.max(...months.flatMap((m) => [m.incomePaise, m.spentPaise]), 1);
   const shown = months[at ?? months.length - 1];
   return (
-    <Card title="Cash flow" className={cn("flex flex-col", className)} action={(
-      <span className="flex items-center gap-4 text-[12px] text-muted">
-        <span className="flex items-center gap-1.5"><span className="size-2.5 rounded-full bg-primary" />Income</span>
-        <span className="flex items-center gap-1.5"><span className="size-2.5 rounded-full bg-accent" />Spent</span>
-      </span>
-    )}>
-      {q.error ? <p role="alert" className="text-[13px] text-muted">Monthly figures could not be loaded: {q.error.message}</p>
+    <Card title="Cash flow" className={cn("flex flex-col", className)} action={flow
+      ? <Tabs<FlowTab> value={tab} onChange={setTab} items={[{ value: "monthly", label: "Monthly" }, { value: "flow", label: "Money flow" }]} />
+      : LEGEND}>
+      {flow && tab === "flow" ? <FlowView cashflow={flow} />
+        : q.error ? <p role="alert" className="text-[13px] text-muted">Monthly figures could not be loaded: {q.error.message}</p>
         : !q.data ? <Skeleton className="h-56 w-full" />
         : first < 0 ? <EmptyState>No income or spending recorded in the last 12 months.</EmptyState> : (
           <>
+            <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="num text-[13px] text-sub" aria-live="polite">
               <b className="font-semibold text-ink">{monthName(shown.month, true)}</b> · Income {inr(shown.incomePaise)} · Spent {inr(shown.spentPaise)}
             </p>
-            <div className="mt-4 flex min-h-48 flex-1 items-stretch gap-1 sm:gap-2" onPointerLeave={() => setAt(undefined)}>
+              {flow && LEGEND}
+            </div>
+            <div className="mt-4 flex h-52 items-stretch gap-1 sm:gap-2" onPointerLeave={() => setAt(undefined)}>
               {months.map((m, i) => (
                 <button key={m.month} type="button" onPointerEnter={() => setAt(i)} onFocus={() => setAt(i)} onClick={() => setAt(i)}
                   aria-label={`${monthName(m.month, true)}: income ${inr(m.incomePaise)}, spent ${inr(m.spentPaise)}`}
@@ -170,16 +202,18 @@ export function AskCard({ className }: { className?: string }) {
   const ask = (text: string) => router.push(`/ai?q=${encodeURIComponent(text)}`);
   return (
     <Card className={className}>
-      <div className="flex items-center gap-3">
-        <span className="brand-orb size-10 shrink-0 rounded-full" aria-hidden />
-        <h2 className="text-[15px] font-semibold">Ask Catalyst AI</h2>
-      </div>
-      <form className="mt-3 flex gap-2" onSubmit={(e) => { e.preventDefault(); if (q.trim()) ask(q.trim()); }}>
-        <input value={q} onChange={(e) => setQ(e.target.value)} aria-label="Your question" placeholder="Ask anything" className="h-10 min-w-0 flex-1 rounded-md border border-line bg-surface px-3 text-[13px] outline-none focus:border-primary" />
-        <button type="submit" aria-label="Send" disabled={!q.trim()} className="grid size-10 shrink-0 place-items-center rounded-md bg-primary text-white disabled:opacity-50"><PaperPlaneRight size={16} weight="fill" /></button>
-      </form>
-      <div className="mt-2 flex flex-wrap gap-1.5">
-        {PROMPTS.map((p) => <button key={p} type="button" onClick={() => ask(p)} className="rounded-md border border-line px-2.5 py-1.5 text-[12px] text-sub hover:border-primary hover:text-primary">{p}</button>)}
+      <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
+        <div className="flex shrink-0 items-center gap-3">
+          <span className="brand-orb size-10 shrink-0 rounded-full" aria-hidden />
+          <h2 className="text-[15px] font-semibold">Ask Catalyst AI</h2>
+        </div>
+        <form className="flex min-w-0 flex-1 gap-2" onSubmit={(e) => { e.preventDefault(); if (q.trim()) ask(q.trim()); }}>
+          <input value={q} onChange={(e) => setQ(e.target.value)} aria-label="Your question" placeholder="Ask anything" className="h-10 min-w-0 flex-1 rounded-md border border-line bg-surface px-3 text-[13px] outline-none focus:border-primary" />
+          <button type="submit" aria-label="Send" disabled={!q.trim()} className="grid size-10 shrink-0 place-items-center rounded-md bg-primary text-white disabled:opacity-50"><PaperPlaneRight size={16} weight="fill" /></button>
+        </form>
+        <div className="flex flex-wrap gap-1.5">
+          {PROMPTS.map((p) => <button key={p} type="button" onClick={() => ask(p)} className="rounded-md border border-line px-2.5 py-1.5 text-[12px] text-sub hover:border-primary hover:text-primary">{p}</button>)}
+        </div>
       </div>
     </Card>
   );
@@ -216,27 +250,23 @@ export function LatestTransactions({ className }: { className?: string }) {
   );
 }
 
-const SLICES = ["var(--color-primary)", "var(--color-accent)", "var(--chart-invest)", "#7c3aed", "var(--color-strong)"];
+const SLICES = ["var(--color-primary)", "var(--color-accent)", "var(--chart-invest)", "#5b74ad", "#b9a98a"];
 
 /** What the period's spending went on: the four biggest categories and the rest. */
-export function SpendDonut({ cashflow, className }: { cashflow: Dashboard["cashflow"]; className?: string }) {
+export function SpendDonut({ cashflow, className, linked }: { cashflow: Dashboard["cashflow"]; className?: string; linked?: boolean }) {
   const spend = cashflow.dests.filter((f) => f.tone === "spend" || f.tone === "discretionary").sort((a, b) => b.paise - a.paise);
   const rest = spend.slice(4).reduce((t, f) => t + f.paise, 0);
   const slices = [...spend.slice(0, 4).map((f) => ({ name: f.name, paise: f.paise })), ...(rest > 0 ? [{ name: "Everything else", paise: rest }] : [])];
   const total = slices.reduce((t, s) => t + s.paise, 0);
   let acc = 0;
+  // A CSS ring rather than SVG arcs, so the grain can lie over it.
+  const ring = slices.map((s, i) => { const from = acc; acc += (s.paise / total) * 100; return `${SLICES[i]} ${from}% ${acc}%`; }).join(", ");
   return (
-    <Card title="Spending" className={className} action={<Link href="/reports" className={more}>Full report</Link>}>
+    <Card title="Spending" className={className} action={linked && <Link href="/reports?tab=spending" className={more}>Full report</Link>}>
       {total === 0 ? <EmptyState>No spending in this period</EmptyState> : (
         <>
           <div className="relative mx-auto size-36">
-            <svg viewBox="0 0 36 36" className="size-full -rotate-90" aria-hidden>
-              {slices.map((s, i) => {
-                const len = (s.paise / total) * 100, off = acc;
-                acc += len;
-                return <circle key={s.name} cx="18" cy="18" r="15.9" fill="none" stroke={SLICES[i]} strokeWidth="3.6" pathLength={100} strokeDasharray={`${len} ${100 - len}`} strokeDashoffset={-off} />;
-              })}
-            </svg>
+            <div aria-hidden className="size-full rounded-full [mask:radial-gradient(farthest-side,transparent_76%,#000_77%)]" style={{ background: `var(--grain), conic-gradient(${ring})` }} />
             <div className="num absolute inset-0 grid place-items-center text-[15px] font-semibold">{whole(total)}</div>
           </div>
           <ul className="mt-4 space-y-2 text-[13px]">

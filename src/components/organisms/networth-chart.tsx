@@ -11,8 +11,8 @@ import { Tabs } from "@/components/molecules/tabs";
 type View = "networth" | "assets" | "cash";
 const VIEWS: { value: View; label: string }[] = [{ value: "networth", label: "Net worth" }, { value: "assets", label: "Net worth vs owed" }, { value: "cash", label: "Cash" }];
 const RANGES = (["1m", "3m", "6m", "1y"] as NWRange[]).map((r) => ({ value: r, label: r.toUpperCase() }));
-// Net worth blue, owed red, cash teal, projection and today's marker orange. UP and DOWN colour a change.
-const INK = "#2457f5", RED = "#c62828", GREEN = "#16a3b8", YELLOW = "#ff7a2f", PURPLE = "#f26a1b", UP = "#397653", DOWN = "#A64C4C", GRID = "#e4e9f2";
+// Net worth navy, owed red, cash rust, projection and today's marker orange. UP and DOWN colour a change.
+const INK = "#082d70", RED = "#c62828", GREEN = "#7a2a08", YELLOW = "#e8661a", PURPLE = "#e8661a", UP = "#397653", DOWN = "#A64C4C", GRID = "#e4e9f2";
 const SERIES: Record<View, { label: string; get: (p: NWPoint) => number | undefined; color: string }[]> = {
   networth: [{ label: "Net worth", get: (p) => p.netWorthPaise, color: INK }],
   assets: [{ label: "Net worth", get: (p) => p.netWorthPaise, color: INK }, { label: "Owed", get: (p) => p.owedPaise, color: RED }],

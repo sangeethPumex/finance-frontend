@@ -6,7 +6,7 @@ import type { Dashboard } from "@/lib/api";
 
 const pct = (r: number) => `${r >= 0 ? "+" : ""}${(r * 100).toFixed(1)}%`;
 /** One colour per slice of net worth, so the split reads at a glance. */
-const SLICE: Record<string, string> = { Cash: "bg-primary", "Mutual Funds": "bg-sky-400", Stocks: "bg-accent", Other: "bg-violet-400" };
+const SLICE: Record<string, string> = { Cash: "bg-primary", "Mutual Funds": "bg-[#5b74ad]", Stocks: "bg-accent", Other: "bg-[#b9a98a]" };
 const slice = (name: string) => SLICE[name] ?? "bg-ink/30";
 
 /** Financial position on a white card: net worth large, how it splits, then cash, investments and what is owed as a ruled list. */
@@ -22,10 +22,10 @@ export function PositionPanel({ p }: { p: Dashboard["position"] }) {
 
   return (
     <div className="grid gap-10 rounded-lg border border-line bg-surface p-5 text-ink md:p-8 lg:grid-cols-[1.3fr_1fr] lg:gap-12">
-      <div className="relative flex min-w-0 flex-col justify-between gap-6">
+      <div className="relative flex min-w-0 flex-col justify-center gap-6">
         <div>
-          <Link href="/profile" className="text-[11px] font-semibold uppercase tracking-[0.08em] text-ink/60 hover:text-ink">Net worth</Link>
-          <div className="num mt-3 text-[36px] font-semibold leading-none tracking-tight sm:text-[44px] md:text-[60px]">{inr(p.netWorthPaise)}</div>
+          <Link href="/profile" className="text-[13px] font-medium text-muted hover:text-ink">Net worth</Link>
+          <div className="num mt-3 text-[36px] font-semibold leading-none tracking-tight sm:text-[44px] md:text-[48px]">{inr(p.netWorthPaise)}</div>
           <div className={cn("mt-3 text-[13px]", change === undefined ? "text-ink/50" : change >= 0 ? "text-green-700" : "text-red-700")}>
             {change === undefined ? "No month-end recorded yet" : <>{change >= 0 ? "+" : ""}{inr(change)} <span className="text-ink/50">since {p.netWorthChangeSince ? new Date(`${p.netWorthChangeSince}T00:00:00Z`).toLocaleDateString("en-IN", { day: "numeric", month: "short", timeZone: "UTC" }) : "last month"}</span></>}
           </div>
@@ -47,7 +47,7 @@ export function PositionPanel({ p }: { p: Dashboard["position"] }) {
             <Link href={r.href} className="flex min-h-[88px] flex-1 items-center gap-4 rounded-md bg-subtle px-5 py-5 transition-colors hover:bg-tint">
               <span className="grid size-10 shrink-0 place-items-center rounded-md bg-ink/10"><r.icon size={20} weight="duotone" /></span>
               <span className="min-w-0 flex-1">
-                <span className="block text-[11px] font-semibold uppercase tracking-[0.08em] text-ink/60">{r.label}</span>
+                <span className="block text-[13px] text-muted">{r.label}</span>
                 <span className={cn("num mt-1 block text-[22px] font-semibold leading-tight tracking-tight", r.tone)}>{r.value}</span>
                 <span className="mt-1 block text-[12px] leading-snug text-ink/60">{r.sub}</span>
               </span>

@@ -7,23 +7,41 @@ export const TONE_COLOR: Record<FlowTone, string> = {
   income: "var(--chart-income, #1f8a5b)", spend: "var(--chart-spend, #c62828)", discretionary: "var(--chart-discretionary, #ef7b7b)", invest: "var(--chart-invest, #3b6fd4)", gap: "#c98a12", net: "#0e9aa7", card: "#7c3aed",
 };
 
-const W = 900, H = 340, NODE = 10, GAP = 8, LX = 160, MX = W / 2 - NODE / 2, RX = W - 170;
+const NODE = 10, GAP = 8;
+/** The compact drawing is narrower and shorter, so in the same card its labels come out larger. */
+const SIZES = { full: { W: 900, H: 340, LX: 160, EDGE: 170 }, compact: { W: 720, H: 224, LX: 100, EDGE: 140 } };
+/** The least room a node gets, so the two lines of its label never run into the next one's. */
+const SLOT = 20;
 
 type Placed = { flow: Flow; y: number; h: number };
 
 function place(flows: Flow[], k: number): Placed[] {
   let y = 0;
-  return flows.map((flow) => { const h = Math.max(flow.paise * k, 2); const p = { flow, y, h }; y += h + GAP; return p; });
+  return flows.map((flow) => { const h = Math.max(flow.paise * k, 2), slot = Math.max(h, SLOT); const p = { flow, y: y + (slot - h) / 2, h }; y += slot + GAP; return p; });
+}
+/** The largest scale at which a column still fits the height once small nodes have taken their slots. */
+function scale(flows: Flow[], H: number) {
+  const room = H - GAP * (flows.length - 1);
+  let k = room / flows.reduce((t, f) => t + f.paise, 0);
+  for (let i = 0; i < 4; i++) {
+    const big = flows.filter((f) => f.paise * k > SLOT);
+    const sum = big.reduce((t, f) => t + f.paise, 0);
+    if (sum > 0) k = Math.min(k, Math.max(room - (flows.length - big.length) * SLOT, SLOT) / sum);
+  }
+  return k;
 }
 const clip = (s: string) => (s.length > 20 ? `${s.slice(0, 19)}…` : s);
 
 /** Three-column money flow: sources, one pool of available money, destinations. Click a node or flow to select it. */
-export function Sankey({ sources, dests, income, selected, onSelect }: { sources: Flow[]; dests: Flow[]; income: number; selected?: string; onSelect: (f: Flow) => void }) {
+export function Sankey({ sources, dests, income, selected, onSelect, compact }: { sources: Flow[]; dests: Flow[]; income: number; selected?: string; onSelect: (f: Flow) => void; compact?: boolean }) {
+  const { W, H, LX, EDGE } = SIZES[compact ? "compact" : "full"], MX = W / 2 - NODE / 2, RX = W - EDGE;
   const total = sources.reduce((t, f) => t + f.paise, 0);
   if (total <= 0) return null;
-  const k = (H - GAP * (Math.max(sources.length, dests.length) - 1)) / total;
+  const k = Math.min(scale(sources, H), dests.length ? scale(dests, H) : Infinity);
   const left = place(sources, k), right = place(dests, k);
-  const poolH = total * k, poolY = (H - poolH) / 2;
+  const poolH = total * k, poolY = Math.max((H - poolH) / 2, 20);
+  // A very long column grows the drawing rather than being cut off.
+  const height = Math.max(H, ...[...left, ...right].map((n) => n.y + n.h + SLOT / 2), poolY + poolH);
 
   let lo = poolY, ro = poolY;
   const links = [
@@ -37,7 +55,7 @@ export function Sankey({ sources, dests, income, selected, onSelect }: { sources
 
   return (
     // The labels are unreadable squeezed into a phone width, so below 640px the chart scrolls sideways inside its card.
-    <div className="overflow-x-auto"><svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Money flow from income sources to spending categories" className="h-auto w-full min-w-160">
+    <div className="overflow-x-auto"><svg viewBox={`0 0 ${W} ${height}`} role="img" aria-label="Money flow from income sources to spending categories" className="h-auto w-full min-w-160">
       {links.map(({ n, h, x0, y0, x1, y1, a, b }, i) => {
         const mid = (x0 + x1) / 2;
         return (
