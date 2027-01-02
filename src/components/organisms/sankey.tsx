@@ -4,7 +4,7 @@ import type { Flow, FlowTone } from "@/lib/api";
 import { inr } from "@/lib/money";
 
 export const TONE_COLOR: Record<FlowTone, string> = {
-  income: "#1f8a5b", spend: "#c62828", discretionary: "#ef7b7b", invest: "#3b6fd4", gap: "#c98a12", net: "#0e9aa7", card: "#7c3aed",
+  income: "var(--chart-income, #1f8a5b)", spend: "var(--chart-spend, #c62828)", discretionary: "var(--chart-discretionary, #ef7b7b)", invest: "var(--chart-invest, #3b6fd4)", gap: "#c98a12", net: "#0e9aa7", card: "#7c3aed",
 };
 
 const W = 900, H = 340, NODE = 10, GAP = 8, LX = 160, MX = W / 2 - NODE / 2, RX = W - 170;
@@ -47,7 +47,7 @@ export function Sankey({ sources, dests, income, selected, onSelect }: { sources
           </path>
         );
       })}
-      <rect x={MX} y={poolY} width={NODE} height={poolH} fill="#1c1c1b" />
+      <rect x={MX} y={poolY} width={NODE} height={poolH} fill="var(--color-ink)" />
       <text x={MX + NODE / 2} y={poolY - 8} textAnchor="middle" fontSize="11" fill="#737373">Available money · {inr(total)}</text>
       {left.map(({ flow, y, h }) => (
         <g key={flow.id} {...clickable(flow)}>

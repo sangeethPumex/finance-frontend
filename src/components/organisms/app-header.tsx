@@ -58,12 +58,12 @@ export function AppHeader({ groups, collapsed, onToggle, home = "/", rootLabel =
         )}
       </nav>
 
-      <div className="relative ml-auto w-full max-w-[280px]">
+      <div className="relative ml-auto w-full max-w-[360px]">
         <MagnifyingGlass size={14} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted" />
         <input
           ref={box}
           aria-label="Jump to page"
-          placeholder="Jump to…"
+          placeholder="Search pages"
           value={q}
           onChange={(e) => { setQ(e.target.value); setAt(0); }}
           onFocus={() => setOpen(true)}

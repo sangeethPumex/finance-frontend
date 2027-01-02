@@ -10,8 +10,8 @@ import { Card, EmptyState, Tabs } from "../molecules";
 import { Sankey, TONE_COLOR } from "./sankey";
 
 const R = 80, C = 100;
-// Black, red, green, yellow, purple, then lighter tints of each, so neighbouring slices never share a colour.
-const PALETTE = ["#1c1c1b", "#c62828", "#1f8a5b", "#d9a406", "#7c3aed", "#6b6b69", "#ef7b7b", "#6fbf9a", "#f0cf6a", "#b39ae8"];
+// Blue, orange, teal, violet, amber, then lighter tints of each, so neighbouring slices never share a colour.
+const PALETTE = ["#2457f5", "#f26a1b", "#16a3b8", "#7c3aed", "#d9a406", "#8fa9fa", "#ffb27d", "#86d3df", "#b39ae8", "#f0cf6a"];
 const pick = (i: number) => PALETTE[i % PALETTE.length];
 /** Donut of where the money went; slices and legend rows are both clickable. */
 function Pie({ flows, selected, onSelect }: { flows: Flow[]; selected?: string; onSelect: (f: Flow) => void }) {

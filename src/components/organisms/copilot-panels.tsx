@@ -30,7 +30,7 @@ export function NudgeRow({ n, compact }: { n: Nudge; compact?: boolean }) {
       <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
         {n.kind === "reflect" && n.ref && <><Button size="sm" onClick={() => answer(true)}>Yes, glad</Button><Button size="sm" variant="ghost" onClick={() => answer(false)}>No, regret it</Button></>}
         {n.kind === "big_spend" && <Button size="sm" onClick={() => set("acted", "Logged as planned")}>Log as planned</Button>}
-        {n.actionHref && <Link href={n.actionHref} onClick={() => set("acted")} className="inline-flex h-10 items-center gap-1.5 bg-ink px-3 text-xs font-medium text-white md:h-8">{n.actionLabel} <ArrowRight size={12} /></Link>}
+        {n.actionHref && <Link href={n.actionHref} onClick={() => set("acted")} className="inline-flex h-10 items-center gap-1.5 bg-primary px-3 text-xs font-medium text-white md:h-8">{n.actionLabel} <ArrowRight size={12} /></Link>}
         <Button size="sm" variant="ghost" onClick={() => set("dismiss")}>Dismiss</Button>
         <Button size="sm" variant="quiet" onClick={() => set("snooze", "Snoozed for a day")}>Snooze 1 day</Button>
         {!compact && <Button size="sm" variant="quiet" onClick={() => act(async () => {

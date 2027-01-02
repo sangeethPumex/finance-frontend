@@ -5,7 +5,7 @@ export type BadgeVariant = "neutral" | "outline" | "solid" | "good" | "bad" | "w
 const variants: Record<BadgeVariant, string> = {
   neutral: "bg-tint text-sub",
   outline: "border border-line text-muted",
-  solid: "bg-ink text-white",
+  solid: "bg-primary text-white",
   good: "bg-gain-bg text-gain",
   bad: "bg-loss-bg text-loss",
   warn: "bg-warn-bg text-warn",

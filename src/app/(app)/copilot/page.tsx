@@ -4,9 +4,9 @@ import { Suspense } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Clock, Compass } from "@phosphor-icons/react";
 import { Card, PanelSkeleton, Tabs } from "@/components/molecules";
-import { AnomalyList, CardAdviceCard, HabitsCard, InflationCard, MoversCard, NowCard, NudgeInbox, PaceCard, PurchaseCheck, PushCard, RecurringList, TopVendorsCard, WantsList, WeekAhead, WeekdayBars } from "@/components/organisms";
+import { AnomalyList, CardAdviceCard, HabitsCard, InflationCard, MoversCard, NowCard, NudgeInbox, PaceCard, PurchaseCheck, PushCard, RecurringList, RunwayPanel, TopVendorsCard, WantsList, WeekAhead, WeekdayBars } from "@/components/organisms";
 import { PageLayout } from "@/components/templates";
-import { useCopilot, useCopilotWants, useInsights, useMandates, useNudges } from "@/lib/api";
+import { useCopilot, useCopilotWants, useDashboard, useInsights, useMandates, useNudges } from "@/lib/api";
 
 const TABS = [{ value: "today", label: "Today" }, { value: "spending", label: "Spending" }] as const;
 type Tab = (typeof TABS)[number]["value"];
@@ -30,12 +30,13 @@ function CopilotPage() {
 }
 
 function Today({ o }: { o: ReturnType<typeof useCopilot>["data"] }) {
-  const inbox = useNudges(), wants = useCopilotWants();
+  const inbox = useNudges(), wants = useCopilotWants(), d = useDashboard("month", "", "").data;
   // The top nudge is already in the Now card; do not say it twice.
   const shown = inbox.data && { ...inbox.data, active: inbox.data.active.filter((n) => n.id !== o?.top?.id) };
   return (
     <>
       <PurchaseCheck />
+      {d && <RunwayPanel className="mt-4" cashPaise={d.position.cashPaise} worthPaise={d.position.netWorthPaise} burnPaise={d.upcoming.stopBurnPaise} netPaise={d.upcoming.monthlyNetPaise} />}
       <div className="mt-4 grid items-start gap-4 xl:grid-cols-2">
         <div className="space-y-4">
           {shown ? <NudgeInbox inbox={shown} /> : <PanelSkeleton />}

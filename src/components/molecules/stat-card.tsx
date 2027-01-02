@@ -8,7 +8,7 @@ import { toneChip, toneSoft, toneText } from "./charts";
 /** A headline number. Pass href to make the whole card a link; tone colours the value and tints the card. */
 export function StatCard({ label, value, icon: Icon, href, tone = "neutral", sub, children }: { label: string; value: string; icon?: Icon; href?: string; tone?: keyof typeof toneText; sub?: string; children?: React.ReactNode }) {
   const card = (
-    <Card interactive={!!href} className={cn("h-full", toneSoft[tone])}>
+    <Card interactive={!!href} className={cn("stat-card h-full", toneSoft[tone])}>
       <div className="flex items-center justify-between gap-2">
         <Eyebrow>{label}</Eyebrow>
         {Icon && <span className={cn("grid size-8 place-items-center rounded-md", toneChip[tone])}><Icon size={17} weight="duotone" /></span>}

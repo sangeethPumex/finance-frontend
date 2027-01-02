@@ -11,8 +11,8 @@ import { Tabs } from "@/components/molecules/tabs";
 type View = "networth" | "assets" | "cash";
 const VIEWS: { value: View; label: string }[] = [{ value: "networth", label: "Net worth" }, { value: "assets", label: "Net worth vs owed" }, { value: "cash", label: "Cash" }];
 const RANGES = (["1m", "3m", "6m", "1y"] as NWRange[]).map((r) => ({ value: r, label: r.toUpperCase() }));
-// Net worth black, owed red, cash green, projection purple, today's marker yellow. UP and DOWN colour a change.
-const INK = "#1c1c1b", RED = "#c62828", GREEN = "#1f8a5b", YELLOW = "#d9a406", PURPLE = "#8754CC", UP = "#397653", DOWN = "#A64C4C", GRID = "#EAEAE7";
+// Net worth blue, owed red, cash teal, projection and today's marker orange. UP and DOWN colour a change.
+const INK = "#2457f5", RED = "#c62828", GREEN = "#16a3b8", YELLOW = "#ff7a2f", PURPLE = "#f26a1b", UP = "#397653", DOWN = "#A64C4C", GRID = "#e4e9f2";
 const SERIES: Record<View, { label: string; get: (p: NWPoint) => number | undefined; color: string }[]> = {
   networth: [{ label: "Net worth", get: (p) => p.netWorthPaise, color: INK }],
   assets: [{ label: "Net worth", get: (p) => p.netWorthPaise, color: INK }, { label: "Owed", get: (p) => p.owedPaise, color: RED }],
@@ -152,7 +152,7 @@ export function NetWorthChart() {
         </dl>
       </div>
 
-      <div className="mt-8 border-t border-[#EAEAE7] pt-6">
+      <div className="mt-8 border-t border-line pt-6">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <h4 className="text-[14px] font-semibold text-ink">90-day outlook</h4>
@@ -171,7 +171,7 @@ export function NetWorthChart() {
             const s = d.scenarios[i], v = last(i), pct = cur.netWorthPaise ? ((v - cur.netWorthPaise) / Math.abs(cur.netWorthPaise)) * 100 : 0;
             return (
               <button key={s.name} type="button" onClick={() => setScn(i)} aria-pressed={i === scn}
-                className={cn("border-l-2 pl-3 text-left transition-colors", i === scn ? "border-[#8754CC]" : "border-transparent hover:border-line")}>
+                className={cn("border-l-2 pl-3 text-left transition-colors", i === scn ? "border-accent" : "border-transparent hover:border-line")}>
                 <div className={cn("text-[13px]", i === scn ? "font-medium text-ink" : "text-muted")}>{s.name}</div>
                 <div className="mt-1.5 text-[24px] font-medium text-ink tabular-nums">{lakh(v)}</div>
                 <div className="mt-0.5 text-[13px] tabular-nums" style={tone(pct)}>{sign(pct)}{Math.abs(pct).toFixed(1)}% from today</div>

@@ -10,8 +10,8 @@ import { type Finding, FINDING_KEYS, useFindings } from "@/lib/findings";
 import { Button, Input, Select } from "../atoms";
 import { Card } from "../molecules";
 
-/** Pages that show their own findings. The dashboard and Copilot show the briefing and everything. */
-const EVERYTHING = ["/personal-finance", "/copilot"];
+/** Pages that show their own findings. Copilot shows the briefing and everything; the dashboard lists them in "Needs you". */
+const EVERYTHING = ["/copilot"];
 const PAGES = ["/transactions", "/vendors", "/accounts", "/cards", "/budgets", "/mandates", "/emis", "/owed", "/portfolio"];
 const AFFECTED = [...FINDING_KEYS, "vendors", "transactions", "mandates", "mandate-suggestions", "copilot", "copilot-nudges"];
 const FIRST = 2;
@@ -53,7 +53,7 @@ export function FindingsPanel() {
   );
 }
 
-function FindingRow({ f, path }: { f: Finding; path: string }) {
+export function FindingRow({ f, path }: { f: Finding; path: string }) {
   const act = useAct(AFFECTED);
   const send = (body: { action: "accept" | "done" | "dismiss"; category_id?: string; name?: string }, ok?: string) =>
     act(() => api(`/findings/${f.id}`, { method: "POST", body }), { ok });

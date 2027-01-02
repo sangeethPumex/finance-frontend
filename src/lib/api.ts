@@ -259,6 +259,10 @@ export const useDashboard = (period: PeriodKey, from: string, to: string) =>
     enabled: period !== "custom" || (!!from && !!to),
   });
 
+export type MonthFlow = { month: string; incomePaise: number; spentPaise: number };
+/** Income and spending for each of the last twelve months. */
+export const useMonthly = () => useQuery({ queryKey: ["dashboard", "monthly"], queryFn: () => api<MonthFlow[]>("/dashboard/monthly") });
+
 export type NWPoint = { date: string; netWorthPaise: number; owedPaise?: number; cashPaise?: number; investmentsPaise?: number; changePaise: number };
 export type NWRange = "1m" | "3m" | "6m" | "1y";
 export type NetWorth = { history: NWPoint[]; method: string; scenarios: { name: string; assumptions: string; points: NWPoint[] }[] };

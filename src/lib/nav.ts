@@ -1,4 +1,4 @@
-import { ArrowsLeftRight, ListChecks, Bank, Car,ChartDonut, Calendar, CalendarDots, Compass, CreditCard, Heart, House, HandCoins, SquaresFour, Target, UserCircle, Sparkle, Storefront, Tag, Bed, CheckSquare, EnvelopeSimple, Gear, Gift, Image, Receipt, Scales, ShoppingBag, Users, UsersThree, Wallet, type Icon } from "@phosphor-icons/react";
+import { ArrowsLeftRight, ListChecks, Bank, Car,ChartDonut, ChartLine, Calendar, CalendarDots, Compass, CreditCard, Heart, House, HandCoins, SquaresFour, Target, UserCircle, Sparkle, Storefront, Tag, Bed, CheckSquare, EnvelopeSimple, Gear, Gift, Image, Receipt, Scales, ShoppingBag, Users, UsersThree, Wallet, type Icon } from "@phosphor-icons/react";
 
 export type NavLink = { href: string; label: string; icon: Icon; ai?: boolean };
 export type NavGroup = { title: string; links: NavLink[] };
@@ -7,6 +7,7 @@ export type NavGroup = { title: string; links: NavLink[] };
 export const NAV_GROUPS: NavGroup[] = [
   { title: "Overview", links: [
     { href: "/personal-finance", label: "Dashboard", icon: SquaresFour },
+    { href: "/reports", label: "Reports", icon: ChartLine },
     { href: "/copilot", label: "Copilot", icon: Compass },
     { href: "/wedding-money", label: "Wedding Money", icon: Heart },
     { href: "/ai", label: "AI Expert", icon: Sparkle, ai: true },

@@ -6,8 +6,8 @@ import { useDailySpend, usePatterns } from "@/lib/api";
 import { inr } from "@/lib/money";
 import { PatternNotes } from "./insights-panels";
 
-// Grey to black; level 0 is an empty cell.
-const SHADE = ["bg-line", "bg-strong", "bg-faint", "bg-muted", "bg-ink"];
+// Pale to full orange; level 0 is an empty cell.
+const SHADE = ["bg-line", "bg-accent/25", "bg-accent/50", "bg-accent/75", "bg-accent"];
 const month = (d: string) => new Date(`${d}T00:00:00Z`).toLocaleDateString("en-IN", { month: "short", timeZone: "UTC" });
 const when = (d: string) => new Date(`${d}T00:00:00Z`).toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
 

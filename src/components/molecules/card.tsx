@@ -29,7 +29,7 @@ export function Card({ title, icon: Icon, action, variant = "outline", padding =
   return (
     <section className={cn("min-w-0 rounded-lg", variants[variant], paddings[padding], interactive && "transition-shadow duration-200 hover:shadow-[0_4px_12px_rgba(0,0,0,.08)]", className)}>
       {(title || action) && (
-        <div className={cn("mb-4 flex flex-wrap items-center justify-between gap-3", title && "border-b border-line bg-tint px-4 py-2.5 sm:px-6", title && bleed[padding])}>
+        <div className={cn("mb-4 flex flex-wrap items-center justify-between gap-3", title && "card-head border-b border-line bg-tint px-4 py-2.5 sm:px-6", title && bleed[padding])}>
           {title ? (
             <div className="flex items-center gap-2.5">
               {Icon && <Icon size={15} weight="duotone" className="text-muted" />}

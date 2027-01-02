@@ -18,10 +18,12 @@ export type SidebarProps = {
   onSignOut?: () => void;
   /** The space's root page: active only on an exact match. */
   home?: string;
+  /** Puts the space switcher at the top, under the logo, instead of above Sign out. */
+  switcherOnTop?: boolean;
 };
 
 /** Full-height navigation on a tinted rail: brand card, grouped links, account card. Collapse state lives in the shell, the toggle in the header. */
-export function Sidebar({ groups, collapsed, onSignOut, home = "/" }: SidebarProps) {
+export function Sidebar({ groups, collapsed, onSignOut, home = "/", switcherOnTop }: SidebarProps) {
   const path = usePathname();
   const [closed, setClosed] = useState<string[]>([]); // titles of groups folded shut
   // Restore after mount so server and client render the same first frame.
@@ -42,6 +44,20 @@ export function Sidebar({ groups, collapsed, onSignOut, home = "/" }: SidebarPro
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={collapsed ? "/catalyst-short.svg" : "/catalyst-full.svg"} alt="Catalyst" className="h-7 w-auto" />
         </div>
+        {switcherOnTop && (
+          <Link href="/" title="Switch space" className={cn("mt-2 flex h-12 items-center gap-3 border border-line bg-surface px-3 transition-colors hover:border-strong", collapsed && "justify-center px-0")}>
+            <span className="brand-orb size-7 shrink-0 rounded-full" aria-hidden />
+            {!collapsed && (
+              <>
+                <span className="min-w-0 flex-1 leading-tight">
+                  <span className="block truncate text-[13px] font-medium text-ink">Personal Finance</span>
+                  <span className="block truncate text-[11px] text-muted">Switch space</span>
+                </span>
+                <ArrowsLeftRight size={14} className="shrink-0 text-muted" />
+              </>
+            )}
+          </Link>
+        )}
       </div>
 
       <nav className="slim-scroll flex gap-1 overflow-x-auto px-3 pb-3 md:min-h-0 md:flex-1 md:flex-col md:overflow-y-auto">
@@ -65,7 +81,7 @@ export function Sidebar({ groups, collapsed, onSignOut, home = "/" }: SidebarPro
 
       {onSignOut && (
         <div className="hidden border-t border-line p-3 md:block">
-          <Link href="/" title="Switch space" className={cn("mb-2 flex h-9 items-center gap-3 px-3 text-[13px] text-muted transition-colors hover:text-ink", collapsed && "justify-center px-0")}><ArrowsLeftRight size={16} />{!collapsed && "Switch space"}</Link>
+          {!switcherOnTop && <Link href="/" title="Switch space" className={cn("mb-2 flex h-9 items-center gap-3 px-3 text-[13px] text-muted transition-colors hover:text-ink", collapsed && "justify-center px-0")}><ArrowsLeftRight size={16} />{!collapsed && "Switch space"}</Link>}
           <button type="button" onClick={onSignOut} title="Sign out" className={cn("flex h-12 w-full items-center gap-3 border border-line bg-surface px-3 text-left transition-colors hover:border-strong", collapsed && "justify-center px-0")}>
             <span className="grid size-8 shrink-0 place-items-center bg-ink text-[13px] font-semibold text-white">C</span>
             {!collapsed && (

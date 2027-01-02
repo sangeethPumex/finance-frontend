@@ -20,6 +20,9 @@
   --color-canvas: #faf9f7;   /* page background behind the cards */
   --color-sidebar: #f3f2ef;  /* sidebar and header */
   --color-surface: #ffffff;  /* cards, inputs, dialogs */
+  --color-primary: var(--color-ink); /* main button and active tab: ink, except where a space sets its own */
+  --color-primary-bg: var(--color-tint);
+  --color-accent: var(--color-warn);
 
   --color-gain: #1f8a5b;     /* incoming, profit, healthy */
   --color-gain-bg: #eaf6ef;
@@ -127,3 +130,50 @@ a, button, input, select, summary { touch-action: manipulation; }
 /* Frosted plot area behind line charts: a pale pane with a soft blur and a hairline highlight. */
 .glass { background: linear-gradient(160deg, rgb(255 255 255 / .75), rgb(255 255 255 / .35)); border: 1px solid rgb(255 255 255 / .8); border-radius: 14px; box-shadow: 0 1px 0 rgb(255 255 255 / .9) inset, 0 8px 24px -12px rgb(28 28 27 / .12); backdrop-filter: blur(14px) saturate(1.2); -webkit-backdrop-filter: blur(14px) saturate(1.2); }
 .glass-plot { background: radial-gradient(120% 90% at 20% 0%, rgb(124 58 237 / .07), transparent 60%), radial-gradient(100% 90% at 100% 100%, rgb(31 138 91 / .07), transparent 60%), var(--color-canvas); border-radius: 14px; border: 1px solid var(--color-line-soft); }
+
+/* Personal Finance: white cards on a pale blue-grey page, navy text, blue for actions and income, orange for spending, 8px corners.
+   Household and wedding keep their own themes above. :has() covers dialogs and dropdowns portalled to <body>. */
+[data-space="personal"], :root:has([data-space="personal"]) {
+  --color-ink: #0f1b33;
+  --color-sub: #38445c;
+  --color-muted: #667085;
+  --color-faint: #98a2b3;
+  --color-line: #e4e9f2;
+  --color-line-soft: #eef1f7;
+  --color-strong: #cfd7e6;
+  --color-hover: #f4f7fd;
+  --color-tint: #f0f3fa;
+  --color-subtle: #f6f8fc;
+  --color-canvas: #f6f8fc;
+  --color-sidebar: #ffffff;
+  --color-surface: #ffffff;
+  --color-primary: #2457f5;
+  --color-primary-bg: #eaf0ff;
+  --color-accent: #ff7a2f;
+  --color-info: #2457f5;
+  --color-info-bg: #eaf0ff;
+  --chart-income: #2457f5;
+  --chart-spend: #f26a1b;
+  --chart-discretionary: #ffab6b;
+  --chart-invest: #16a3b8;
+  --radius-xs: 8px;
+  --radius-sm: 8px;
+  --radius-md: 8px;
+  --radius-lg: 8px;
+  --radius-xl: 8px;
+  --radius-2xl: 8px;
+}
+/* Boxes that never asked for a radius get one here, so other spaces stay square. */
+:root:has([data-space="personal"]) :is(.border, .border-l-\[3px\]):not([class*="rounded"]) { border-radius: 8px; }
+:root:has([data-space="personal"]) .glass, :root:has([data-space="personal"]) .glass-plot { border-radius: 8px; }
+/* Titles in sentence case, without the grey strip. */
+:root:has([data-space="personal"]) .eyebrow { font-family: var(--font-sans); font-size: 13px; letter-spacing: 0; text-transform: none; }
+:root:has([data-space="personal"]) .card-head { background: transparent; border-bottom: 0; padding-bottom: 0; }
+:root:has([data-space="personal"]) .card-head h2 { color: var(--color-ink); font-size: 15px; font-weight: 600; }
+:root:has([data-space="personal"]) .stat-card { background: var(--color-surface); }
+:root:has([data-space="personal"]) .page-rule { display: none; }
+:root:has([data-space="personal"]) aside a[aria-current="page"] { background: var(--color-primary-bg); border-color: transparent; color: var(--color-primary); box-shadow: none; }
+
+/* Blue with an orange glow in one corner: an even blue-to-orange blend goes muddy in the middle. White text sits on the blue side. */
+.brand-gradient { background: radial-gradient(90% 110% at 100% 0%, rgb(255 122 47 / .95), transparent 58%), linear-gradient(140deg, #1740c9, #2f6bff); }
+.brand-orb { background: radial-gradient(circle at 32% 30%, #ffb27d, #ff7a2f 35%, #2457f5 80%); }
